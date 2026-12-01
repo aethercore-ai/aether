@@ -258,6 +258,23 @@ section.band{position:relative;padding:clamp(80px,10vw,140px) 0}
 .inv{font:400 12px/1.6 var(--mono);color:var(--muted)}.inv b{color:var(--warn);font-weight:400}
 @media(max-width:900px){.term-body{grid-template-columns:1fr}.tmain{border-right:0;border-bottom:1px solid var(--line)}}
 
+/* nav icons */
+.ico{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;color:var(--muted);border:1px solid var(--line2);transition:color .25s,border-color .25s}
+.ico:hover{color:var(--text);border-color:rgba(255,255,255,.35)}.ico svg{width:17px;height:17px}
+@media(max-width:1060px){.nav nav{gap:22px}}@media(max-width:1180px){.ico{display:none}}
+/* CLI & MCP */
+.build{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.bcard{padding:28px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.bcard h3{font-size:22px;letter-spacing:-.02em;margin-bottom:4px}
+.cmd{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;background:#050506;padding:10px 10px 10px 14px;min-width:0}
+.cmd code{flex:1;min-width:0;font:400 13px var(--mono);color:#dfe3ea;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.cp{flex:none;border:1px solid var(--line2);background:none;color:var(--muted);font:500 12px var(--mono);padding:6px 10px;border-radius:8px;cursor:pointer;transition:all .25s}
+.cp:hover{color:var(--text);border-color:rgba(255,255,255,.35)}
+.json{margin:0;border:1px solid var(--line);border-radius:12px;background:#050506;padding:12px 14px;font:400 12.5px/1.6 var(--mono);color:#c4c8d0;white-space:pre-wrap;overflow-wrap:anywhere}
+.bcard .note{margin:4px 0 0;font:400 12.5px/1.6 var(--mono);color:var(--dim)}
+.blinks{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+.blinks .btn svg{width:17px;height:17px}
+@media(max-width:860px){.build{grid-template-columns:1fr}}
 /* method */
 .rules{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .rtable{overflow:hidden}
@@ -367,11 +384,11 @@ html.view-open body{overflow:hidden}
 <header class="nav" id="nav">
   <div class="wrap">
     <a class="brand" href="#top" aria-label="AETHER home"><img src="/assets/logo-a-160.png" alt="" width="30" height="30"><b>AETHER</b></a>
-    <nav aria-label="Main"><a href="#agents">Agents</a><a href="#preview">Terminal</a><a href="#method">Method</a><a href="#token">$AETHER</a><a href="#/docs">Docs</a></nav>
-    <div class="right"><a class="btn solid hide-m" href="#/terminal">Launch terminal</a><button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+    <nav aria-label="Main"><a href="#agents">Agents</a><a href="#preview">Terminal</a><a href="#build">CLI &amp; MCP</a><a href="#method">Method</a><a href="#token">$AETHER</a><a href="#/docs">Docs</a></nav>
+    <div class="right"><a class="ico hide-m" href="https://github.com/aethercore-ai/aether" target="_blank" rel="noopener" aria-label="AETHER on GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><a class="ico hide-m" href="https://www.npmjs.com/package/aethercore-cli" target="_blank" rel="noopener" aria-label="aethercore-cli on npm" title="npm"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M0 7.334v8h6.666v1.332H12v-1.332h12v-8H0zm6.666 6.664H5.334v-4H3.999v4H1.335V8.667h5.331v5.331zm4 0v1.336H8.001V8.667h5.334v5.332h-2.669v-.001zm12.001 0h-1.33v-4h-1.336v4h-1.335v-4h-1.33v4h-2.671V8.667h8.002v5.331zM10.665 10H12v2.667h-1.335V10z"/></svg></a><a class="btn solid hide-m" href="#/terminal">Launch terminal</a><button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
   </div>
 </header>
-<div class="mmenu" id="mmenu"><a href="#agents">Agents</a><a href="#preview">Terminal</a><a href="#method">Method</a><a href="#token">$AETHER</a><a href="#/docs">Docs</a><a class="btn solid" href="#/terminal">Launch terminal</a></div>
+<div class="mmenu" id="mmenu"><a href="#agents">Agents</a><a href="#preview">Terminal</a><a href="#build">CLI &amp; MCP</a><a href="#method">Method</a><a href="#token">$AETHER</a><a href="#/docs">Docs</a><a href="https://github.com/aethercore-ai/aether" target="_blank" rel="noopener">GitHub</a><a class="btn solid" href="#/terminal">Launch terminal</a></div>
 
 <main>
 <section class="hero" id="top">
@@ -459,6 +476,33 @@ html.view-open body{overflow:hidden}
   </div>
 </section>
 
+<section class="band" id="build" style="padding-top:0">
+  <div class="wrap">
+    <div class="head">
+      <div><span class="eyebrow"><i></i>CLI &amp; MCP</span><h2><span class="ln"><span>In your terminal.</span></span><span class="ln"><span>In your agent.</span></span></h2></div>
+      <p class="lead reveal">The same four agents from the command line, and as an MCP server Claude, Cursor or any MCP client can call. Open source, MIT, no dependencies.</p>
+    </div>
+    <div class="build">
+      <div class="bcard surface glow">
+        <span class="eyebrow"><i></i>Command line</span>
+        <h3>Scan from anywhere</h3>
+        <div class="cmd"><code>npx aethercore-cli scan &lt;contract&gt;</code><button class="cp" type="button" data-copy="npx aethercore-cli scan ">Copy</button></div>
+        <div class="cmd"><code>npx aethercore-cli flow ai agents</code><button class="cp" type="button" data-copy="npx aethercore-cli flow ai agents">Copy</button></div>
+        <div class="cmd"><code>npx aethercore-cli watch &lt;contract&gt; liq&lt;250k</code><button class="cp" type="button" data-copy="npx aethercore-cli watch ">Copy</button></div>
+        <p class="note">scan · forensics · flow · macro · watch. Same engine, same rules, same [DATA_UNAVAILABLE] honesty.</p>
+      </div>
+      <div class="bcard surface glow">
+        <span class="eyebrow"><i></i>MCP server</span>
+        <h3>Give your agent the desk</h3>
+        <div class="cmd"><code>claude mcp add aether -- npx -y aethercore-cli mcp</code><button class="cp" type="button" data-copy="claude mcp add aether -- npx -y aethercore-cli mcp">Copy</button></div>
+        <pre class="json">"aether": { "command": "npx", "args": ["-y", "aethercore-cli", "mcp"] }</pre>
+        <p class="note">Tools: aether_scan · aether_forensics · aether_flow · aether_macro · aether_watch_check</p>
+      </div>
+    </div>
+    <div class="blinks"><a class="btn" href="https://github.com/aethercore-ai/aether" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> View on GitHub</a><a class="btn" href="https://www.npmjs.com/package/aethercore-cli" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M0 7.334v8h6.666v1.332H12v-1.332h12v-8H0zm6.666 6.664H5.334v-4H3.999v4H1.335V8.667h5.331v5.331zm4 0v1.336H8.001V8.667h5.334v5.332h-2.669v-.001zm12.001 0h-1.33v-4h-1.336v4h-1.335v-4h-1.33v4h-2.671V8.667h8.002v5.331zM10.665 10H12v2.667h-1.335V10z"/></svg> aethercore-cli on npm</a></div>
+  </div>
+</section>
+
 <section class="band" id="method" style="padding-top:0">
   <div class="wrap">
     <div class="head">
@@ -543,7 +587,8 @@ html.view-open body{overflow:hidden}
     <div class="foot">
       <div class="about"><a class="brand" href="#top"><img src="/assets/logo-a-160.png" alt="" width="30" height="30"><b>AETHER</b></a><span>On-chain intelligence for Solana, Base, Ethereum and Robinhood Chain.</span></div>
       <div class="cols">
-        <div><small>PRODUCT</small><a href="#/terminal">Terminal</a><a href="#agents">Agents</a><a href="#method">Method</a><a href="#/docs">Docs</a></div>
+        <div><small>PRODUCT</small><a href="#/terminal">Terminal</a><a href="#build">CLI &amp; MCP</a><a href="#method">Method</a><a href="#/docs">Docs</a></div>
+        <div><small>BUILD</small><a href="https://github.com/aethercore-ai/aether" target="_blank" rel="noopener">GitHub</a><a href="https://www.npmjs.com/package/aethercore-cli" target="_blank" rel="noopener">npm</a><a href="https://github.com/aethercore-ai/aether/blob/main/LICENSE" target="_blank" rel="noopener">MIT license</a></div>
         <div><small>COMMUNITY</small><a id="lnX" href="#top">X</a><a id="lnTg" href="#top">Telegram</a><a id="lnGh" href="#top">GitHub</a><a id="lnDocs" href="#/docs">Docs</a></div>
       </div>
     </div>

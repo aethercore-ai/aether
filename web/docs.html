@@ -104,7 +104,7 @@ section{animation:docIn .7s cubic-bezier(.2,.7,.2,1) both}
 <div class="sky" aria-hidden="true"></div>
 <header>
   <div class="bar"><a class="brand" href="index.html" aria-label="AETHER home"><img class="mk" src="/assets/logo-a-160.png" alt="" width="26" height="26" style="display:block"><b>AETHER</b><span>DOCS</span></a><a class="btn solid" href="app.html">Open terminal</a></div>
-  <nav class="toc" aria-label="Sections"><div><a href="#scan">HOW A SCAN WORKS</a><a href="#agents">AGENTS</a><a href="#score">SCORING</a><a href="#commands">COMMANDS</a><a href="#data">DATA SOURCES</a><a href="#access">ACCESS</a><a href="#limits">LIMITS</a></div></nav>
+  <nav class="toc" aria-label="Sections"><div><a href="#scan">HOW A SCAN WORKS</a><a href="#agents">AGENTS</a><a href="#score">SCORING</a><a href="#commands">COMMANDS</a><a href="#cli">CLI &amp; MCP</a><a href="#data">DATA SOURCES</a><a href="#access">ACCESS</a><a href="#limits">LIMITS</a></div></nav>
 </header>
 <main>
   <div class="hero">
@@ -174,6 +174,19 @@ section{animation:docIn .7s cubic-bezier(.2,.7,.2,1) both}
       <tr><td>/clear · /help</td><td>Clear the feed · list commands.</td><td>—</td></tr>
     </tbody></table></div>
     <p>Keys: <b>Enter</b> runs, <b>↑</b> recalls history, <b>Tab</b> completes a command.</p>
+  </section>
+
+  <section id="cli"><h2>CLI &amp; MCP</h2>
+    <p>The same engine runs outside the browser. The <code>aethercore-cli</code> package has no dependencies and needs Node 18 or newer. Source: <a href="https://github.com/aethercore-ai/aether" target="_blank" rel="noopener">github.com/aethercore-ai/aether</a> · package: <a href="https://www.npmjs.com/package/aethercore-cli" target="_blank" rel="noopener">npm</a>.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+      <tr><td><code>npx aethercore-cli scan &lt;CA&gt;</code></td><td>Full four-agent TELEMETRY LOG. Add <code>--json</code> for the raw result.</td></tr>
+      <tr><td><code>npx aethercore-cli forensics &lt;CA&gt;</code></td><td>Contract security and holder concentration.</td></tr>
+      <tr><td><code>npx aethercore-cli flow &lt;CA | sector&gt;</code></td><td>Wallet-level flow for a token, or a sector's capital flow.</td></tr>
+      <tr><td><code>npx aethercore-cli macro</code></td><td>Regime, sector rotation and trending pools per chain.</td></tr>
+      <tr><td><code>npx aethercore-cli watch &lt;CA&gt; liq&lt;250k</code></td><td>Re-checks a rule every 2 minutes and rings when it fires.</td></tr>
+      <tr><td><code>npx aethercore-cli mcp</code></td><td>MCP server over stdio with five tools: aether_scan, aether_forensics, aether_flow, aether_macro, aether_watch_check.</td></tr>
+    </tbody></table></div>
+    <p>Add it to Claude Code with <code>claude mcp add aether -- npx -y aethercore-cli mcp</code>. For Claude Desktop, Cursor and other clients, add <code>"aether": { "command": "npx", "args": ["-y", "aethercore-cli", "mcp"] }</code> under <code>mcpServers</code>. Scans from the CLI and MCP count toward the same daily quota as the web terminal.</p>
   </section>
 
   <section id="data"><h2>Data sources</h2>

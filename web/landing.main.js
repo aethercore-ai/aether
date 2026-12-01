@@ -138,6 +138,9 @@
     } catch (e) {} };
   loadStats(); setInterval(() => { if (!document.hidden) loadStats(); }, 30000);
 
+  /* copy buttons (CLI & MCP) */
+  document.addEventListener('click', async e => { const b = e.target.closest('.cp'); if (!b) return; try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied ✓'; } catch (err) { b.textContent = 'Select & copy'; } setTimeout(() => { b.textContent = 'Copy'; }, 1600); });
+
   /* faq */
   const FAQ = [
     ['What does AETHER check?', 'Liquidity depth, volume and order flow (QUANT-01); contract permissions, honeypot behaviour, tax, LP lock and holder concentration (FORENSICS-02); wallet-level buying and selling from real trades (SENTINEL-03). RISK-04 weighs all three into one score with an invalidation level.'],
