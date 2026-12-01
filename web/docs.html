@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AETHER Docs</title>
+<meta name="description" content="How AETHER-CORE reads a token: the four agents, the scoring rules, the commands and the data sources.">
+<script>
+/* runs inside the single-file frame: share config, wallets and the sky image with the main page */
+window.AETHER_CONFIG = __CONFIG__;
+try { if (parent !== window && parent.AETHER_CONFIG) window.AETHER_CONFIG = parent.AETHER_CONFIG; } catch (e) {}
+try { ['solana', 'phantom', 'solflare', 'ethereum', 'backpack'].forEach(k => { if (!window[k] && parent[k]) window[k] = parent[k]; }); } catch (e) {}
+try { const cs = parent.getComputedStyle(parent.document.documentElement); ['--sky-img', '--sky-sm'].forEach(v => document.documentElement.style.setProperty(v, cs.getPropertyValue(v))); } catch (e) {}
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a) return; const m = (a.getAttribute('href') || '').match(/^(index|app|docs)\.html(#.*)?$/); if (m) { e.preventDefault(); try { parent.AETHER_NAV(m[1], m[2] || ''); } catch (er) {} } }, true);
+</script>
+
+<link rel="preload" href="/assets/fonts/InterTight.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
+<style>@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/Inter.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url(/assets/fonts/Inter.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fonts/Inter.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter Tight';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/InterTight.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter Tight';font-style:normal;font-weight:500;font-display:swap;src:url(/assets/fonts/InterTight.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter Tight';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fonts/InterTight.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter Tight';font-style:normal;font-weight:700;font-display:swap;src:url(/assets/fonts/InterTight.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/JetBrainsMono.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:500;font-display:swap;src:url(/assets/fonts/JetBrainsMono.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Syncopate';font-style:normal;font-weight:700;font-display:swap;src:url(/assets/fonts/Syncopate-700.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}</style>
+<style>
+/*
+VOICE   an observatory handbook: plain, exact, nothing hidden
+IDEA    the star atlas's explanatory pages that sit behind the plates
+PICTURE the constellation mark beside the title; tables carry the rules
+COLOUR  night black, ivory text, brass accents, amber for thresholds
+TYPE    Instrument Serif headings, Geist body, JetBrains Mono for rules and commands
+*/
+:root{--bg:#030304;--line:#171A22;--line2:#262A35;--text:#ECECEE;--muted:#9A9DA4;--dim:#80848E;--brass:#C9D2E3;--warn:#E3A84A;--serif:'Inter Tight',Inter,system-ui,sans-serif;--sans:Inter,system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 var(--sans);font-weight:300;-webkit-font-smoothing:antialiased;overflow-x:clip}
+.sky{position:fixed;inset:0;background:var(--sky-sm) center/cover;opacity:.22;z-index:-1}
+a{color:var(--text)}
+:focus-visible{outline:1px solid var(--text);outline-offset:3px}
+header{position:sticky;top:0;z-index:5;background:rgba(3,4,7,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.bar{max-width:1120px;margin:0 auto;padding:0 28px;height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;min-height:44px}
+.brand svg{width:22px;height:22px;overflow:visible}
+.brand b{font:400 13px var(--mono);letter-spacing:.4em}
+.brand span{font:11px var(--mono);letter-spacing:.24em;color:var(--brass)}
+.btn{display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:999px;border:1px solid var(--line2);text-decoration:none;font:400 14px var(--sans)}
+.btn.solid{background:var(--text);color:var(--bg);border-color:transparent}
+.toc{border-top:1px solid var(--line)}
+.toc div{max-width:1120px;margin:0 auto;padding:0 28px;display:flex;gap:26px;overflow-x:auto;scrollbar-width:none}
+.toc a{flex:none;padding:15px 0;min-height:44px;box-sizing:border-box;font:11px var(--mono);letter-spacing:.16em;color:var(--muted);text-decoration:none;border-bottom:1px solid transparent}
+.toc a:hover,.toc a.on{color:var(--text);border-color:var(--brass)}
+main{max-width:1120px;margin:0 auto;padding:72px 28px 120px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:48px;align-items:center;margin-bottom:56px}
+.hero svg{width:220px;height:204px;overflow:visible}
+.eb{font:11px var(--mono);letter-spacing:.26em;color:var(--brass)}
+h1{font:600 clamp(42px,5.4vw,72px)/1 var(--serif);letter-spacing:-.02em;margin:18px 0 20px;text-wrap:balance}
+h1 em,h2 em{color:var(--muted)}
+.intro{font-size:18px;color:var(--muted);max-width:640px;margin:0}
+section{padding:56px 0;border-top:1px solid var(--line)}
+h2{font:600 clamp(32px,3.6vw,46px)/1.05 var(--serif);margin:0 0 18px;text-wrap:balance}
+h3{font:400 13px var(--mono);letter-spacing:.14em;color:var(--brass);margin:30px 0 10px}
+p{margin:0 0 14px;max-width:72ch;color:var(--muted)}
+p b,li b{color:var(--text);font-weight:400}
+ul{margin:0 0 14px;padding-left:20px;color:var(--muted);max-width:72ch}
+code{font:13px var(--mono);color:var(--text);background:#10121A;border:1px solid var(--line2);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:rgba(8,9,14,.85);margin:16px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font:400 11px var(--mono);letter-spacing:.18em;color:var(--dim);text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td:first-child{font:13px var(--mono);color:var(--text);white-space:nowrap}
+td.n{font:13px var(--mono);text-align:right;white-space:nowrap;color:var(--warn)}
+td.n.p{color:#6FCF97}
+.agents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-top:20px}
+.agents div{background:rgba(6,7,11,.94);padding:24px}
+.agents b{display:block;font:400 14px var(--mono);letter-spacing:.12em;color:var(--text)}
+.agents i{font:600 18px var(--serif);color:var(--brass)}
+.agents p{font-size:14px;margin:10px 0 0}
+.callout{border:1px solid var(--line2);border-left:0;border-radius:14px;padding:18px 20px;background:rgba(201,164,106,.06);margin:18px 0}
+.callout p{margin:0;color:var(--text)}
+footer{border-top:1px solid var(--line);padding:32px 28px;text-align:center;font:11px var(--mono);letter-spacing:.14em;color:var(--dim)}
+@media (max-width:760px){.hero{grid-template-columns:1fr}.hero svg{width:160px;height:150px;order:-1}.agents{grid-template-columns:1fr}.brand span{display:none}main{padding:48px 20px 90px}.bar,.toc div{padding:0 20px}}
+@media (max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 16px;padding-inline-start:8.5em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-7.5em;font:10px var(--mono);letter-spacing:.14em;color:var(--dim)}}
+
+/* ===== chrome layer (matches the landing) ===== */
+:root{--chrome:linear-gradient(180deg,#ffffff 0%,#eceff4 30%,#a3a9b5 48%,#5e6470 53%,#c8cdd6 64%,#ffffff 100%);--chrome-h:linear-gradient(100deg,#ffffff 0%,#c3c9d4 28%,#6e7583 50%,#dfe3ea 72%,#ffffff 100%)}
+h1,h2{background:var(--chrome);-webkit-background-clip:text;background-clip:text;color:transparent}
+h3,.eb{background:var(--chrome-h);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand b{background:var(--chrome);-webkit-background-clip:text;background-clip:text;color:transparent;font-family:'Syncopate',monospace;font-weight:700;letter-spacing:.34em;font-size:12px}
+.toc a.on,.toc a:hover{border-image:var(--chrome-h) 1}
+table{position:relative}
+section{animation:docIn .7s cubic-bezier(.2,.7,.2,1) both}
+@keyframes docIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.btn{border-color:transparent!important}.btn.solid{color:#050507;background:linear-gradient(180deg,#ffffff 0%,#e3e6ec 45%,#a9aeb8 52%,#e9ecf1 70%,#ffffff 100%) padding-box,linear-gradient(180deg,#fff,#7e8491) border-box;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 10px 26px -12px rgba(220,226,238,.5)}
+@media(prefers-reduced-motion:reduce){section{animation:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<header>
+  <div class="bar"><a class="brand" href="index.html" aria-label="AETHER home"><img class="mk" src="/assets/logo-a-160.png" alt="" width="26" height="26" style="display:block"><b>AETHER</b><span>DOCS</span></a><a class="btn solid" href="app.html">Open terminal</a></div>
+  <nav class="toc" aria-label="Sections"><div><a href="#scan">HOW A SCAN WORKS</a><a href="#agents">AGENTS</a><a href="#score">SCORING</a><a href="#commands">COMMANDS</a><a href="#data">DATA SOURCES</a><a href="#access">ACCESS</a><a href="#limits">LIMITS</a></div></nav>
+</header>
+<main>
+  <div class="hero">
+    <div><span class="eb">AETHER-CORE · HANDBOOK</span><h1>How AETHER reads<br><em>a token.</em></h1><p class="intro">Every rule the engine applies is written here, so you can check a score instead of trusting it. AETHER never fills a gap with a guess: anything it cannot fetch is printed as <code>[DATA_UNAVAILABLE]</code>.</p></div>
+    <img class="mk big" src="/assets/logo-a-512.webp" alt="" width="96" height="96" style="display:block;margin-bottom:18px;filter:drop-shadow(0 0 24px rgba(220,228,245,.3))">
+  </div>
+
+  <section id="scan"><h2>How a scan works</h2>
+    <p>You paste a contract address. AETHER detects the chain from its format (base58 for Solana, <code>0x…</code> for Base, Ethereum and Robinhood Chain) and runs four stages.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Stage</th><th>What happens</th></tr></thead><tbody>
+      <tr><td>i · Ingest</td><td>The AETHER server pulls pools, price, liquidity, volume and order flow (DexScreener), contract permissions, tax, LP status and holders (GoPlus) and the last trades of the deepest pool (GeckoTerminal) in parallel. Robinhood Chain tokens come from the GOD'S EYE index: market, holders, contract checks over RPC and wallet groups.</td></tr>
+      <tr><td>ii · Route</td><td>Each agent takes the fields it owns. Missing fields are marked unavailable rather than estimated.</td></tr>
+      <tr><td>iii · Connect</td><td>QUANT-01, FORENSICS-02 and SENTINEL-03 test their layer against fixed thresholds and return a signal.</td></tr>
+      <tr><td>iv · Render</td><td>RISK-04 applies the scoring rules below and prints the TELEMETRY LOG: brief, diagnostic matrix, red flags, catalysts, observation and hard invalidation.</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section id="agents"><h2>The four agents</h2><p>Each agent is a star of the constellation. Their thresholds come from the AETHER-CORE specification.</p>
+    <div class="agents">
+      <div><i>γ Aetheris</i><b>QUANT-01 · Microstructure</b><p>Liquidity as a share of market cap, 24h volume as a share of market cap, 1h buy/sell imbalance, pool age, volume acceleration. <b>Red flag:</b> liquidity under 5% of mcap; volume above 300% of mcap is treated as possible wash trading.</p></div>
+      <div><i>β Aetheris</i><b>FORENSICS-02 · Security</b><p>Mint and freeze authority (Solana), mintable, pausable, proxy and ownership (EVM), honeypot behaviour, sell tax, LP locked or burned, and the top-10 holders after removing pools, LP, burn and locked accounts. <b>Red flag:</b> top-10 non-LP above 20%.</p></div>
+      <div><i>δ Aetheris</i><b>SENTINEL-03 · Capital flow</b><p>Reads wallet-level flow from real trades. On Solana, Base and Ethereum it groups the last trades of the deepest pool by wallet and isolates large wallets (trades of at least 0.5% of pool liquidity, minimum $500). On Robinhood Chain it reads labelled wallet groups from the GOD'S EYE index: smart money, whales, KOLs, dev, insiders, snipers and bundlers. When large wallets net more than 10% of the window's volume, flow reads accumulating or distributing on that evidence; otherwise it falls back to the 1h buy/sell imbalance (above +8% / below −8%) and says it is an inference. Sector narrative comes from /macro and /flow &lt;sector&gt;.</p></div>
+      <div><i>α Aetheris</i><b>RISK-04 · Synthesis</b><p>Turns the three reports into a conviction score from 1 to 99, a risk tier, a market regime, an observation level and a hard invalidation level.</p></div>
+    </div>
+  </section>
+
+  <section id="score"><h2>Scoring rules</h2><p>Every scan starts at <b>74</b>. The rules below add or subtract points; the result is clamped to 1–99.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Condition</th><th>Agent</th><th style="text-align:right">Points</th></tr></thead><tbody>
+      <tr><td>Liquidity under 5% of mcap</td><td>QUANT-01</td><td class="n">−18</td></tr>
+      <tr><td>Liquidity 5–10% of mcap</td><td>QUANT-01</td><td class="n">−5</td></tr>
+      <tr><td>24h volume above 300% of mcap</td><td>QUANT-01</td><td class="n">−6</td></tr>
+      <tr><td>1h buy/sell imbalance below −15%</td><td>QUANT-01</td><td class="n">−6</td></tr>
+      <tr><td>Price down more than 30% in 24h</td><td>QUANT-01</td><td class="n">−6</td></tr>
+      <tr><td>Pool younger than 24 hours</td><td>QUANT-01</td><td class="n">−8</td></tr>
+      <tr><td>Top-10 non-LP holders above 20%</td><td>FORENSICS-02</td><td class="n">−16</td></tr>
+      <tr><td>Top-10 non-LP holders above 40% (additional)</td><td>FORENSICS-02</td><td class="n">−10</td></tr>
+      <tr><td>Mint authority active / token mintable</td><td>FORENSICS-02</td><td class="n">−20</td></tr>
+      <tr><td>Freeze authority active / transfers pausable</td><td>FORENSICS-02</td><td class="n">−14</td></tr>
+      <tr><td>Sell tax above 10%</td><td>FORENSICS-02</td><td class="n">−18</td></tr>
+      <tr><td>Sell tax above 0% and up to 10%</td><td>FORENSICS-02</td><td class="n">−5</td></tr>
+      <tr><td>Upgradeable proxy contract</td><td>FORENSICS-02</td><td class="n">−8</td></tr>
+      <tr><td>Ownership not renounced</td><td>FORENSICS-02</td><td class="n">−6</td></tr>
+      <tr><td>Less than 80% of LP locked or burned</td><td>FORENSICS-02</td><td class="n">−12</td></tr>
+      <tr><td>LP lock status unknown</td><td>FORENSICS-02</td><td class="n">−4</td></tr>
+      <tr><td>No security data returned at all</td><td>FORENSICS-02</td><td class="n">−10</td></tr>
+      <tr><td>1h buy/sell imbalance above +15%</td><td>QUANT-01</td><td class="n p">+4</td></tr>
+      <tr><td>Order flow reads accumulating</td><td>SENTINEL-03</td><td class="n p">+4</td></tr>
+      <tr><td>Large wallets net selling (verified trades)</td><td>SENTINEL-03</td><td class="n">−6</td></tr>
+      <tr><td>Dev wallet sold in the last 24h (Robinhood index)</td><td>SENTINEL-03</td><td class="n">−10</td></tr>
+      <tr><td>Bundlers and snipers hold more than 10% (Robinhood index)</td><td>FORENSICS-02</td><td class="n">−8</td></tr>
+      <tr><td>Honeypot or non-transferable behaviour</td><td>FORENSICS-02</td><td class="n">score capped at 5</td></tr>
+    </tbody></table></div>
+    <h3>RISK TIER</h3>
+    <p><b>LOW</b> 70–99 · <b>MODERATE</b> 50–69 · <b>HIGH</b> 30–49 · <b>CRITICAL</b> 1–29. An active mint authority or a sell tax above 10% always raises the tier to at least HIGH; a honeypot is always CRITICAL.</p>
+    <h3>REGIME</h3>
+    <p><b>CAPITULATION</b> when price is down more than 25% in 24h. <b>MARKUP</b> when price is up more than 5% and buys outnumber sells. <b>DISTRIBUTION</b> when price is down more than 3% and sells outnumber buys. <b>ACCUMULATION</b> when buys lead by more than 2% without a markup. Otherwise DISTRIBUTION.</p>
+    <div class="callout"><p>The score summarises structural risk and evidence. It is not a buy or sell signal, and a high score does not mean a token will go up.</p></div>
+  </section>
+
+  <section id="commands"><h2>Commands</h2>
+    <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th><th>Agents</th></tr></thead><tbody>
+      <tr><td>/scan &lt;CA&gt;</td><td>Full four-agent diagnostic and TELEMETRY LOG. Pasting an address alone runs a scan.</td><td>All</td></tr>
+      <tr><td>/forensics &lt;CA&gt;</td><td>Contract security, tax, LP status and holder concentration only.</td><td>FORENSICS-02</td></tr>
+      <tr><td>/flow &lt;CA&gt;</td><td>Order-flow reading and volume pace.</td><td>SENTINEL-03</td></tr>
+      <tr><td>/macro</td><td>Total crypto market cap, 24h change, volume and BTC/ETH dominance (CoinGecko).</td><td>SENTINEL-03</td></tr>
+      <tr><td>/watch &lt;CA&gt; &lt;rule&gt;</td><td>Arms an alert such as <code>/watch &lt;CA&gt; liq&lt;250k</code>, <code>top10&gt;30</code> or <code>score&lt;40</code>. Metrics: liq, liqpct, top10, score, price, mcap, vol. The server re-checks armed rules every 2 minutes while the terminal is open, with a browser notification when one fires.</td><td>—</td></tr>
+      <tr><td>/clear · /help</td><td>Clear the feed · list commands.</td><td>—</td></tr>
+    </tbody></table></div>
+    <p>Keys: <b>Enter</b> runs, <b>↑</b> recalls history, <b>Tab</b> completes a command.</p>
+  </section>
+
+  <section id="data"><h2>Data sources</h2>
+    <div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Used for</th><th>Type</th></tr></thead><tbody>
+      <tr><td>DexScreener</td><td>Pools, price, market cap, liquidity, volume, buys and sells, price change, pool age</td><td>Verified on-chain market data</td></tr>
+      <tr><td>GoPlus Security</td><td>Mint, freeze, pause, proxy, owner, blacklist, honeypot, tax, LP lock or burn, holders (Solana, Base, Ethereum)</td><td>Verified contract and holder data</td></tr>
+      <tr><td>GeckoTerminal</td><td>The last trades of the deepest pool, by wallet; trending pools per chain</td><td>Verified trades</td></tr>
+      <tr><td>GOD'S EYE</td><td>Robinhood Chain: market, holders, Pons curve, contract checks over RPC, labelled wallet groups and money flow</td><td>Own chain index</td></tr>
+      <tr><td>CoinGecko</td><td>Global market cap, volume, dominance, trending sectors and coins for /macro and /flow &lt;sector&gt;</td><td>Aggregated market data</td></tr>
+      <tr><td>Claude (Anthropic)</td><td>The prose of each log: thesis and agent notes, written from the numbers above</td><td>Narrative only</td></tr>
+      <tr><td>Chain RPC</td><td>Reading your $AETHER balance after you sign in</td><td>On-chain read</td></tr>
+    </tbody></table></div>
+    <p>Every number in a log is computed by the engine from these sources. Claude writes only the prose, and a guard drops any sentence that contains a number the data does not. The server keeps your daily scan count; your watchlist and alert rules stay in this browser.</p>
+  </section>
+
+  <section id="access"><h2>Access and $AETHER</h2><p id="accessP">$AETHER is the access key. Your wallet balance sets your tier, your daily scan quota and which commands you can run.</p>
+    <div class="scroll"><table class="stack" id="tierTable"><thead><tr><th>Tier</th><th>Hold</th><th>Scans / day</th><th>Commands</th></tr></thead><tbody></tbody></table></div>
+    <p>Every visitor gets a few live scans a day, counted on the server. After launch, connecting a wallet asks you to sign one free message that proves you own it; the server then reads your $AETHER balance. AETHER never asks you to sign a transaction or an approval.</p>
+  </section>
+
+  <section id="limits"><h2>Limits and disclaimer</h2>
+    <ul>
+      <li>Holder lists exclude known pool, LP, burn and locked accounts, but exchange wallets are not always labelled, so concentration can read higher for listed tokens.</li>
+      <li>Wallet-level flow on Solana, Base and Ethereum covers the last trades of the deepest pool (up to 300), not a token's full history. Labelled smart-money groups exist for Robinhood Chain tokens in the GOD'S EYE index.</li>
+      <li>Public APIs can rate-limit or lag. When a source fails the log says PARTIAL; when every source fails the terminal says so. AETHER never fills the gap with simulated values.</li>
+      <li>$AETHER is a utility token for access to AETHER-CORE. It is not an investment and carries no promise of profit. AETHER output is research, not financial advice.</li>
+    </ul>
+  </section>
+</main>
+<footer>© 2026 AETHER-CORE · RESEARCH OUTPUT ONLY · NOT FINANCIAL ADVICE</footer>
+<script>
+{
+  const CS = [[0,.08,-.6],[0,-1,.3],[-.58,-.05,.6],[.6,-.02,.8],[.02,1,1.1],[-.3,-.55,2.2],[.32,-.52,2.4],[-.28,.5,2.6],[.3,.52,2.3],[0,-.45,3],[0,.55,3.1],[-.92,.6,3.4]];
+  const CL = [[1,5],[5,2],[2,7],[7,4],[4,8],[8,3],[3,6],[6,1],[1,9],[9,0],[0,10],[10,4],[2,0],[0,3]];
+  document.querySelectorAll('svg.mk').forEach(svg => { const big = svg.classList.contains('big'); const lw = big ? .012 : .07, dot = big ? 1.2 : 2.6; let h = ''; CL.forEach(([a, b]) => h += `<line x1="${CS[a][0]}" y1="${CS[a][1]}" x2="${CS[b][0]}" y2="${CS[b][1]}" stroke="#C9D6FF" stroke-opacity=".6" stroke-width="${lw}" stroke-linecap="round"/>`); CS.forEach(([x, y, m]) => h += `<circle cx="${x}" cy="${y}" r="${Math.max(.012, .052 - m * .011) * dot}" fill="#fff"/>`); svg.innerHTML = h; });
+  const C = window.AETHER_CONFIG || {}; const sym = (C.token && C.token.symbol) || '$AETHER';
+  const fmt = v => { const n = parseFloat(v); return Number.isFinite(n) ? n.toLocaleString('en-US') : 'TBA'; };
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  document.querySelector('#tierTable tbody').innerHTML = (C.tiers || []).map(t => `<tr><td>${esc(t.name)}</td><td>${fmt(t.hold) === 'TBA' ? 'TBA' : esc(fmt(t.hold) + ' ' + sym)}</td><td>${esc(fmt(t.scans))}</td><td>${esc((t.commands || []).join(' · '))}</td></tr>`).join('');
+  const links = [...document.querySelectorAll('.toc a')]; const secs = links.map(a => document.querySelector(a.getAttribute('href')));
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach((a, i) => a.classList.toggle('on', secs[i] === e.target)); }), { rootMargin: '-40% 0px -55% 0px' });
+  secs.forEach(s => s && io.observe(s));
+}
+</script>
+</body>
+</html>

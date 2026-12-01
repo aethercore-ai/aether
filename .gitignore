@@ -1,0 +1,6 @@
+node_modules/
+data/
+public/
+*.log
+.env
+web/_original.html

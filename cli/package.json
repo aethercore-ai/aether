@@ -1,0 +1,12 @@
+{
+  "name": "aethercore-cli",
+  "version": "1.0.0",
+  "description": "AETHER-CORE on-chain intelligence from your terminal and your AI agent (MCP): four-agent token scans for Solana, Base, Ethereum and Robinhood Chain.",
+  "bin": { "aethercore": "bin/aethercore.js" },
+  "files": ["bin/", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "keywords": ["crypto", "onchain", "token-scanner", "rug-check", "mcp", "ai-agent", "solana", "base", "ethereum", "robinhood-chain"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/aethercore-ai/aether.git", "directory": "cli" },
+  "homepage": "https://aether.203-194-113-116.sslip.io"
+}

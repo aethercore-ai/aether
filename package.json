@@ -1,0 +1,1 @@
+{"name":"aether-core","version":"1.0.0","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node test/engine.test.mjs"},"dependencies":{"@anthropic-ai/sdk":"^1.15.0","ethers":"^6.17.0","gsap":"^3.12.5","lenis":"^1.1.13"}}
