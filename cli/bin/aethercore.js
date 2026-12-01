@@ -9,7 +9,7 @@
 //   npx aethercore-cli mcp setup              how to add it to your agent
 // Every number comes from the AETHER engine's live sources. Missing data prints as [DATA_UNAVAILABLE].
 "use strict";
-const API = (process.env.AETHER_API || "https://aether.203-194-113-116.sslip.io").replace(/\/$/, "");
+const API = (process.env.AETHER_API || "https://aethercoreai.xyz").replace(/\/$/, "");
 const VERSION = "1.0.0";
 const NA = "[DATA_UNAVAILABLE]";
 const tty = process.stdout.isTTY && !process.env.NO_COLOR;

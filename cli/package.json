@@ -8,5 +8,5 @@
   "keywords": ["crypto", "onchain", "token-scanner", "rug-check", "mcp", "ai-agent", "solana", "base", "ethereum", "robinhood-chain"],
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/aethercore-ai/aether.git", "directory": "cli" },
-  "homepage": "https://aether.203-194-113-116.sslip.io"
+  "homepage": "https://aethercoreai.xyz"
 }

@@ -4,9 +4,9 @@
 <p align="center"><b>Read any token before you trade it.</b><br>Four agents read live market, contract, holder and wallet data on Solana, Base, Ethereum and Robinhood Chain, and return one verdict: a conviction score, a risk tier and the level that breaks the thesis.</p>
 
 <p align="center">
-<a href="https://aether.203-194-113-116.sslip.io">Website</a> ·
-<a href="https://aether.203-194-113-116.sslip.io/#/terminal">Terminal</a> ·
-<a href="https://aether.203-194-113-116.sslip.io/#/docs">Docs</a> ·
+<a href="https://aethercoreai.xyz">Website</a> ·
+<a href="https://aethercoreai.xyz/#/terminal">Terminal</a> ·
+<a href="https://aethercoreai.xyz/#/docs">Docs</a> ·
 <a href="https://www.npmjs.com/package/aethercore-cli">npm</a>
 </p>
 
