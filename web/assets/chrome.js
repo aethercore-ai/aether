@@ -127,6 +127,11 @@ gl_FragColor=vec4(min(col,vec3(1.))*c.a,c.a);}`;
     document.documentElement.classList.add('io');
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
     $$('.lines, .surface').forEach(n => io.observe(n));
+    // the story plays its four stages once the screen is on view; the liquid dims below the hero
+    const sc = document.querySelector('.screen');
+    if (sc && window.AE_story) { let played = false; new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !played) { played = true; let k = 0; const t = setInterval(() => { k++; window.AE_story(Math.min(3, Math.floor(k / 5)), Math.min(1, k / 20)); if (k >= 20) clearInterval(t); }, 260); } }), { threshold: .4 }).observe(sc); }
+    const lq = document.getElementById('liquid'), hero = document.querySelector('.hero'), close = document.querySelector('.closing');
+    if (lq && hero) { const set = () => { const hv = hero.getBoundingClientRect().bottom > innerHeight * .35, cv = close && close.getBoundingClientRect().top < innerHeight * .6; lq.style.setProperty('--lq', hv || cv ? 1 : .26); }; addEventListener('scroll', set, { passive: true }); set(); }
   }
   // ---------- scroll choreography ----------
   function choreograph(go) {
@@ -154,15 +159,26 @@ gl_FragColor=vec4(min(col,vec3(1.))*c.a,c.a);}`;
     // the hero recedes as you scroll
     G.fromTo('#mark .mk-in', { yPercent: 0, scale: 1, opacity: 1 }, { scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: .6 }, yPercent: -28, scale: .74, opacity: .25, ease: 'none', immediateRender: false });
     G.fromTo('.hero h1', { y: 0, opacity: 1 }, { scrollTrigger: { trigger: '.hero', start: 'top top', end: '60% top', scrub: .6 }, y: -50, opacity: .2, ease: 'none', immediateRender: false });
-    G.fromTo('#liquid', { opacity: 1, scale: 1 }, { scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true }, opacity: .35, scale: 1.08, ease: 'none', immediateRender: false });
+    // the liquid behind the whole page: bright in the hero, dim under the content, bright again at the close
+    const lq = document.getElementById('liquid');
+    G.fromTo(lq, { '--lq': 1 }, { scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true }, '--lq': .26, ease: 'none', immediateRender: false });
+    G.fromTo(lq, { '--lq': .26 }, { scrollTrigger: { trigger: '.closing', start: 'top bottom', end: 'center center', scrub: true }, '--lq': .9, ease: 'none', immediateRender: false });
+    // the scan story pins while its four stages play
+    const st = document.getElementById('story');
+    if (st && window.AE_story) ST.create({ trigger: st, start: 'center center', end: '+=2200', pin: true, scrub: true, onUpdate: s => { const p = s.progress, stage = Math.min(3, Math.floor(p * 4)); window.AE_story(stage, p); } });
+    // outline marquees slide with the scroll; section numbers drift
+    $$('.mq').forEach((m, i) => { m.classList.add('on'); G.fromTo($('.mq-in', m), { xPercent: i % 2 ? -22 : 0 }, { xPercent: i % 2 ? 0 : -22, ease: 'none', scrollTrigger: { trigger: m, start: 'top bottom', end: 'bottom top', scrub: .5 } }); });
+    $$('.head[data-n]').forEach(h => G.fromTo(h, { '--np': '60px' }, { '--np': '-60px', ease: 'none', scrollTrigger: { trigger: h, start: 'top bottom', end: 'bottom top', scrub: true } }));
+    // pulse tiles rise in a wave once the data lands
+    ST.create({ trigger: '#pulse', start: 'top 75%', once: true, onEnter: () => G.from('#pSectors .tile, #pChains', { y: 40, opacity: 0, duration: 1, stagger: .06, ease: 'expo.out' }) });
     // headings: lines rise out of a mask
     $$('section.band h2, .closing h2').forEach(h => G.from($$('.ln>span', h), { scrollTrigger: { trigger: h, start: 'top 86%' }, yPercent: 115, duration: 1.25, ease: 'expo.out', stagger: .1 }));
     $$('.eyebrow').filter(e => !e.closest('.hero') && !e.closest('.tk')).forEach(e => G.from(e, { scrollTrigger: { trigger: e, start: 'top 90%' }, opacity: 0, x: -16, duration: 1, ease: 'expo.out' }));
     // the generic reveal
     $$('.reveal').forEach(el => G.fromTo(el, { opacity: 0, y: 30 }, { scrollTrigger: { trigger: el, start: 'top 88%' }, opacity: 1, y: 0, duration: 1.1, ease: 'expo.out' }));
     // chrome surfaces rise in batches with a slight tilt
-    ST.batch('.agent, .rtable, .tk, .term, .facts, .sources', { start: 'top 88%', onEnter: els => G.fromTo(els, { opacity: 0, y: 70, rotateX: 9, transformPerspective: 1100 }, { opacity: 1, y: 0, rotateX: 0, duration: 1.3, ease: 'expo.out', stagger: .1, overwrite: true }) });
-    G.set('.agent, .rtable, .tk, .term, .facts, .sources', { opacity: 0 });
+    ST.batch('.agent, .rtable, .tk, .term, .facts, .sources, .bcard, .screen', { start: 'top 88%', onEnter: els => G.fromTo(els, { opacity: 0, y: 70, rotateX: 9, transformPerspective: 1100, clipPath: 'inset(0% 0% 100% 0% round 20px)' }, { opacity: 1, y: 0, rotateX: 0, clipPath: 'inset(0% 0% 0% 0% round 20px)', duration: 1.4, ease: 'expo.out', stagger: .1, overwrite: true, clearProps: 'clipPath' }) });
+    G.set('.agent, .rtable, .tk, .term, .facts, .sources, .bcard, .screen', { opacity: 0 });
     // thorn dividers draw outward from the spark
     $$('.tdraw').forEach(s => { G.from($$('path:not(.spk)', s), { scrollTrigger: { trigger: s, start: 'top 92%' }, scaleX: 0, transformOrigin: '50% 50%', duration: 1.6, ease: 'expo.inOut' }); G.from($('.spk', s), { scrollTrigger: { trigger: s, start: 'top 92%' }, scale: 0, rotate: 90, transformOrigin: '50% 50%', duration: 1.2, delay: .5, ease: 'back.out(2)' }); });
     // manifesto lights up word by word with the scroll
@@ -184,7 +200,7 @@ gl_FragColor=vec4(min(col,vec3(1.))*c.a,c.a);}`;
 
   // ---------- boot ----------
   // shaders compile after first paint, when the browser is idle, so they never hold up the page
-  const startGL = () => { if (softGL()) { $('.hero').style.background = '#020203 url(/assets/chrome-bg.jpg) center/cover'; return; } const okBg = liquid($('#liquid'), 1.35); liquid($('#liquid2'), 1.0); if (!okBg) $('.hero').style.background = '#020203 url(/assets/chrome-bg.jpg) center/cover'; markGL(); };
+  const startGL = () => { if (softGL()) { $('.hero').style.background = '#020203 url(/assets/chrome-bg.jpg) center/cover'; return; } const okBg = liquid($('#liquid'), 1.35); if (!okBg) $('.hero').style.background = '#020203 url(/assets/chrome-bg.jpg) center/cover'; markGL(); };
   const idle = cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 700 }) : setTimeout(cb, 150));
   if (document.readyState === 'complete') idle(startGL); else addEventListener('load', () => idle(startGL), { once: true });
   let enterFn = null, introDone = false;

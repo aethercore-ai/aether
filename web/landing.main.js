@@ -141,6 +141,49 @@
   /* copy buttons (CLI & MCP) */
   document.addEventListener('click', async e => { const b = e.target.closest('.cp'); if (!b) return; try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied ✓'; } catch (err) { b.textContent = 'Select & copy'; } setTimeout(() => { b.textContent = 'Copy'; }, 1600); });
 
+  /* the scan story: a real WIF scan, revealed line by line as the stages advance */
+  const story = { lines: [], stage: 0, ready: false };
+  (async () => {
+    let r; try { r = await sample('WIF'); } catch (e) { return; }
+    const q = r.q, f = r.f, w = r.sentinel.wallets, ynx = (v, a, b) => v == null ? NA : v ? a : b;
+    const L = [
+      [0, 'hd', '› /scan ' + (q.symbol || 'WIF')], [0, '', 'ingest   DexScreener · ' + (q.pairCount ?? NA) + ' pools · price ' + fu(q.price)], [0, '', 'ingest   GoPlus · holders ' + (f.holderCount != null ? f.holderCount.toLocaleString('en-US') : NA)], [0, '', 'ingest   GeckoTerminal · last ' + (w ? w.trades : NA) + ' trades'],
+      [1, 'hd', 'route    chain ' + r.chainLabel + ' · ' + String(q.dexId || '').toUpperCase()], [1, '', 'route    QUANT-01 · FORENSICS-02 · SENTINEL-03 → RISK-04'],
+      [2, q.liqPct != null && q.liqPct < 5 ? 'w' : '', 'QUANT-01      liq/mcap ' + fp(q.liqPct) + ' · 1h Δ ' + (q.delta1 == null ? NA : (q.delta1 > 0 ? '+' : '') + q.delta1.toFixed(1) + '%')],
+      [2, f.top10 > 20 ? 'w' : '', 'FORENSICS-02  mint ' + ynx(f.mint, 'revoked', 'ACTIVE') + ' · top-10 non-LP ' + fp(f.top10)],
+      [2, '', 'SENTINEL-03   flow ' + r.sentinel.flow.toLowerCase()],
+      [3, 'r', 'RISK-04       conviction ' + r.score + '% · ' + r.tier + ' · ' + r.regime], [3, 'ok', 'invalidation  ' + r.invalidation]
+    ];
+    const log = $('#storyLog'); log.innerHTML = L.map(([s, c, t]) => `<span class="${c}" data-s="${s}">${esc(t)}</span>`).join('');
+    $('#storyTitle').textContent = 'TELEMETRY · ' + (q.symbol || 'WIF') + ' · ' + r.chainLabel;
+    story.r = r; story.ready = true; window.AE_story(story.stage, story.p || 0);
+  })();
+  window.AE_story = (stage, p) => {
+    story.stage = stage; story.p = p;
+    document.querySelectorAll('.step').forEach((s, i) => s.classList.toggle('on', i === stage));
+    document.querySelectorAll('.scr-pills span').forEach((s, i) => { s.classList.toggle('on', i === stage); s.classList.toggle('done', i < stage); });
+    $('#storyStage').textContent = String(stage + 1).padStart(2, '0') + ' / 04'; $('#storyBar').style.width = Math.round(p * 100) + '%';
+    if (!story.ready) return;
+    // lines of the stages already passed, plus the current stage filling in; everything shown before the pin lets go
+    const spans = [...document.querySelectorAll('#storyLog span')], local = (p * 4) % 1, cur = spans.filter(x => +x.dataset.s === stage);
+    const before = spans.filter(x => +x.dataset.s < stage).length, shownCur = p >= .8 ? cur.length : Math.ceil(Math.min(1, local * 1.6) * cur.length);
+    spans.forEach((s, i) => s.classList.toggle('in', i < before + shownCur));
+    const done = p >= .8, r = story.r;
+    $('#storyScore').textContent = done ? r.score + '%' : '—'; $('#storyTier').textContent = done ? r.tier : '—'; $('#storyTier').style.color = done ? TC[r.tier] : '';
+    $('#storyRegime').textContent = done ? r.regime : '—';
+  };
+
+  /* market pulse: sector rotation and trending pools, from the same macro feed as /macro */
+  const renderPulse = (m) => {
+    const pc = v => v == null ? NA : (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+    const secs = (m.sectors || []).slice(0, 6);
+    if (secs.length) $('#pSectors').innerHTML = secs.map((s, i) => { const up = (s.ch24 || 0) >= 0, a = Math.min(.42, .1 + Math.abs(s.ch24 || 0) / 25); return `<div class="tile${i === 0 ? ' big' : ''}" style="--c:${up ? '#5fd39a' : '#f07a6e'};--a:${a.toFixed(2)}"><b>${esc(s.name)}</b><div><div class="ch" style="color:${up ? 'var(--pos)' : 'var(--neg)'}">${pc(s.ch24)}</div><small>mcap ${fu(s.mcap)}</small></div></div>`; }).join('');
+    $('#pChainRows').innerHTML = Object.entries(m.chains || {}).map(([k, list]) => `<div class="crow"><span>${({ solana: 'SOLANA', base: 'BASE', ethereum: 'ETHEREUM', robinhood: 'ROBINHOOD CHAIN' })[k] || k.toUpperCase()}</span><div>${list && list.length ? list.slice(0, 4).map(t => `<em>${esc(t.name)}<b style="color:${(t.ch24 || 0) >= 0 ? 'var(--pos)' : 'var(--neg)'}">${pc(t.ch24)}</b></em>`).join('') : '<em>' + NA + '</em>'}</div></div>`).join('');
+    $('#pulseAt').textContent = (m.stale ? 'Cached ' : 'Updated ') + new Date(m.stale ? m.staleAt : m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+  const loadPulse = async () => { try { const r = await fetch('/api/macro'); if (r.ok) renderPulse(await r.json()); } catch (e) {} };
+  { const pz = $('#pulse'); if (pz) { const io2 = new IntersectionObserver(es => { if (es[0].isIntersecting) { io2.disconnect(); loadPulse(); setInterval(() => { if (!document.hidden) loadPulse(); }, 180000); } }, { rootMargin: '400px' }); io2.observe(pz); } }
+
   /* faq */
   const FAQ = [
     ['What does AETHER check?', 'Liquidity depth, volume and order flow (QUANT-01); contract permissions, honeypot behaviour, tax, LP lock and holder concentration (FORENSICS-02); wallet-level buying and selling from real trades (SENTINEL-03). RISK-04 weighs all three into one score with an invalidation level.'],

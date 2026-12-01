@@ -73,7 +73,8 @@ export async function macro() {
       mcap: g.total_market_cap.usd, change, vol: g.total_volume.usd, btc: g.market_cap_percentage.btc, eth: g.market_cap_percentage.eth,
       stable: ((g.market_cap_percentage.usdt || 0) + (g.market_cap_percentage.usdc || 0)), regime, sectors, coins,
       prices: { BTC: p("bitcoin"), ETH: p("ethereum"), SOL: p("solana") },
-      chains: { solana: sol, base, ethereum: eth, robinhood: rh },
+      // a chain whose trending feed is rate-limited right now keeps its last good list rather than going blank
+      chains: Object.fromEntries(Object.entries({ solana: sol, base, ethereum: eth, robinhood: rh }).map(([k, v]) => { if (v && v.length) { lastGood.set("trend:" + k, v); return [k, v]; } const g = lastGood.get("trend:" + k); return [k, g ? g.v || g : v]; })),
       sources: ["CoinGecko global", "CoinGecko trending", "GeckoTerminal trending pools", "GOD'S EYE trending (Robinhood)"].filter((s, i) => [g, tr, sol || base || eth, rh][i]),
       at: Date.now()
     };
