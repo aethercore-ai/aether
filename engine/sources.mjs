@@ -2,6 +2,8 @@
 //   Solana / Base / Ethereum: DexScreener (market), GoPlus (contract + holders), GeckoTerminal (trades, trending).
 //   Robinhood Chain: GOD'S EYE (own Robinhood indexer: market, holders, contract checks over RPC, wallet-group flow).
 //   Macro: CoinGecko (global market, trending categories and coins).
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 const UA = { "user-agent": "aether-core/1.0", accept: "application/json" };
 const GODSEYE = (process.env.GODSEYE_URL || "https://usegodseye.com").replace(/\/$/, "");
 const GODSEYE_KEY = process.env.GODSEYE_API_KEY || "";
@@ -13,7 +15,22 @@ export const CHAINS = {
   robinhood: { label: "ROBINHOOD CHAIN", dex: "robinhood", goplus: null, gecko: null, evm: true }
 };
 
+// GeckoTerminal allows ~30 calls a minute per IP, and this server's IP is shared with other services.
+// Calls go out one at a time at least 2.5 s apart, and after a 429 every GeckoTerminal call fails fast for 90 s
+// (callers fall back to their cached copy) instead of hammering the limit and keeping it tripped.
+const GT_HOST = "api.geckoterminal.com", GT_GAP = 2500, GT_COOLDOWN = 90e3;
+let gtNext = 0, gtCoolUntil = 0;
+async function gtSlot() {
+  if (Date.now() < gtCoolUntil) { const e = new Error("HTTP 429 from " + GT_HOST + " (cooling down)"); e.status = 429; throw e; }
+  const at = Math.max(Date.now(), gtNext); gtNext = at + GT_GAP;
+  if (at > Date.now()) await new Promise((r) => setTimeout(r, at - Date.now()));
+}
 export async function getJSON(url, { ms = 9000, headers = {} } = {}) {
+  const gt = new URL(url).host === GT_HOST;
+  if (gt) await gtSlot();
+  try { return await fetchJSON(url, ms, headers); } catch (e) { if (gt && e.status === 429) gtCoolUntil = Date.now() + GT_COOLDOWN; throw e; }
+}
+async function fetchJSON(url, ms, headers) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
   try {
     const r = await fetch(url, { headers: { ...UA, ...headers }, signal: ctl.signal });
@@ -41,12 +58,24 @@ export async function goplus(addr, chainKey) {
 // ---------- GeckoTerminal: the last trades of a pool (up to 300, last 24 h) ----------
 // GeckoTerminal allows about 30 calls a minute: trades are cached for 2 minutes and a 429 is retried once
 const tradeCache = new Map();
-export async function poolTrades(chainKey, pool) {
+export async function poolTrades(chainKey, pool, token) {
   const C = CHAINS[chainKey]; if (!C.gecko || !pool) return null;
   const key = C.gecko + ":" + pool, hit = tradeCache.get(key); if (hit && Date.now() - hit.at < 120e3) return hit.v;
+  // GOD'S EYE runs on this server and already queues and caches every GeckoTerminal call for its own pages, so the
+  // trades come from there first; calling GeckoTerminal directly as well only doubled the load on one IP's limit.
+  if (token) {
+    try {
+      const g = await ge(`/api/v1/token/${chainKey}/${token}/trades?limit=300`);
+      const items = (g && g.data && g.data.items) || [];
+      if (items.length) {
+        const v = items.map((t) => ({ side: t.side, usd: Number(t.valueUsd) || 0, wallet: String(t.wallet || "").toLowerCase(), ts: Number(t.ts) || 0, tx: t.tx }));
+        tradeCache.set(key, { at: Date.now(), v }); if (tradeCache.size > 500) tradeCache.delete(tradeCache.keys().next().value);
+        return v;
+      }
+    } catch {}
+  }
   const url = `https://api.geckoterminal.com/api/v2/networks/${C.gecko}/pools/${pool}/trades`;
   let d; try { d = await getJSON(url, { ms: 10000 }); } catch (e) {
-    if (e.status === 429) { try { await new Promise((r) => setTimeout(r, 2200)); d = await getJSON(url, { ms: 10000 }); } catch (e2) { e = e2; } }
     if (!d) { if (hit && Date.now() - hit.at < 15 * 60e3) return hit.v; throw e; } // rate limited: the last trades (up to 15 min old) beat none
   }
   const v = (d.data || []).map((x) => x.attributes).map((a) => ({
@@ -55,11 +84,33 @@ export async function poolTrades(chainKey, pool) {
   tradeCache.set(key, { at: Date.now(), v }); if (tradeCache.size > 500) tradeCache.delete(tradeCache.keys().next().value);
   return v;
 }
-const trendCache = new Map();
+// Trending pools: refreshed at most every 5 minutes per chain; the last good list is kept on disk so a restart
+// or a rate-limited hour does not blank the landing page. Entries older than 12 h are dropped, not shown.
+const DATA_DIR = (process.env.AETHER_DATA || fileURLToPath(new URL("../data/", import.meta.url))).replace(/[\\/]$/, "");
+const TREND_FILE = DATA_DIR + "/trending-cache.json";
+try { mkdirSync(DATA_DIR, { recursive: true }); } catch {}
+const trendCache = new Map(); // gecko network -> { at, list }
+if (TREND_FILE) { try { for (const [k, v] of Object.entries(JSON.parse(readFileSync(TREND_FILE, "utf8")))) if (v && Array.isArray(v.list)) trendCache.set(k, v); } catch {} }
+const saveTrend = () => { if (!TREND_FILE) return; try { writeFileSync(TREND_FILE, JSON.stringify(Object.fromEntries(trendCache))); } catch {} };
 export async function trendingPools(chainKey, n = 6) {
   const C = CHAINS[chainKey]; if (!C.gecko) return null;
-  let d; try { d = await getJSON(`https://api.geckoterminal.com/api/v2/networks/${C.gecko}/trending_pools`, { ms: 10000 }); trendCache.set(C.gecko, d); } catch (e) { d = trendCache.get(C.gecko); if (!d) throw e; }
-  return (d.data || []).slice(0, n).map((p) => ({ name: p.attributes.name, ch24: Number(p.attributes.price_change_percentage?.h24), vol24: Number(p.attributes.volume_usd?.h24), liq: Number(p.attributes.reserve_in_usd) }));
+  const hit = trendCache.get(C.gecko);
+  if (hit && Date.now() - hit.at < 5 * 60e3) return hit.list.slice(0, n);
+  // first from GOD'S EYE (same server, its own GeckoTerminal queue and cache), then GeckoTerminal directly
+  try {
+    const g = await ge(`/defi/token_trending?limit=8`, { chain: chainKey });
+    const list = ((g && g.data && g.data.tokens) || []).map((t) => ({ name: t.symbol || t.name, ch24: Number(t.price24hChangePercent), vol24: Number(t.volume24hUSD), liq: Number(t.liquidity) })).filter((t) => t.name);
+    if (list.length) { trendCache.set(C.gecko, { at: Date.now(), list }); saveTrend(); return list.slice(0, n); }
+  } catch {}
+  try {
+    const d = await getJSON(`https://api.geckoterminal.com/api/v2/networks/${C.gecko}/trending_pools`, { ms: 10000 });
+    const list = (d.data || []).slice(0, 8).map((p) => ({ name: p.attributes.name, ch24: Number(p.attributes.price_change_percentage?.h24), vol24: Number(p.attributes.volume_usd?.h24), liq: Number(p.attributes.reserve_in_usd) }));
+    if (list.length) { trendCache.set(C.gecko, { at: Date.now(), list }); saveTrend(); }
+    return list.slice(0, n);
+  } catch (e) {
+    if (hit && Date.now() - hit.at < 12 * 3600e3) return hit.list.slice(0, n);
+    throw e;
+  }
 }
 
 // ---------- GOD'S EYE (Robinhood Chain) ----------

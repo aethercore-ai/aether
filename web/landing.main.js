@@ -127,7 +127,7 @@
   if (TK.symbol) $('#tkSym').textContent = TK.symbol;
   if (TK.address) $('#caText').textContent = TK.address;
   if (TK.buyUrl) { const bb = $('#buyBtn'); bb.href = TK.buyUrl; bb.textContent = 'Get ' + (TK.symbol || '$AETHER'); bb.style.display = 'inline-flex'; bb.target = '_blank'; bb.rel = 'noopener'; }
-  const L = CFG.links || {}; [['#lnX', L.x], ['#lnTg', L.telegram], ['#lnGh', L.github], ['#lnDocs', L.docs]].forEach(([id, u]) => { const a = $(id); if (u) { a.href = u; if (/^https?:/.test(u)) { a.target = '_blank'; a.rel = 'noopener'; } } else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); a.classList.add('soon'); a.title = 'Coming soon'; } });
+  const L = CFG.links || {}; [['#lnX', L.x], ['#lnTg', L.telegram], ['#lnGh', L.github], ['#lnDocs', L.docs]].forEach(([id, u]) => { const a = $(id); if (u) { a.href = u; if (/^https?:/.test(u)) { a.target = '_blank'; a.rel = 'noopener'; } } else a.remove(); });
   $('#copy').addEventListener('click', async () => { const lab = $('#copy span'); if (!TK.address) { lab.textContent = 'At launch'; setTimeout(() => lab.textContent = 'Copy', 1600); return; } try { await navigator.clipboard.writeText(TK.address); lab.textContent = 'Copied ✓'; } catch (e) { lab.textContent = 'Select & copy'; } setTimeout(() => lab.textContent = 'Copy', 1600); });
 
   /* live usage counters: shown only once real scans exist (no zeros on day one, no invented numbers) */
@@ -178,7 +178,18 @@
     const pc = v => v == null ? NA : (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
     const secs = (m.sectors || []).slice(0, 6);
     if (secs.length) $('#pSectors').innerHTML = secs.map((s, i) => { const up = (s.ch24 || 0) >= 0, a = Math.min(.42, .1 + Math.abs(s.ch24 || 0) / 25); return `<div class="tile${i === 0 ? ' big' : ''}" style="--c:${up ? '#5fd39a' : '#f07a6e'};--a:${a.toFixed(2)}"><b>${esc(s.name)}</b><div><div class="ch" style="color:${up ? 'var(--pos)' : 'var(--neg)'}">${pc(s.ch24)}</div><small>mcap ${fu(s.mcap)}</small></div></div>`; }).join('');
-    $('#pChainRows').innerHTML = Object.entries(m.chains || {}).map(([k, list]) => `<div class="crow"><span>${({ solana: 'SOLANA', base: 'BASE', ethereum: 'ETHEREUM', robinhood: 'ROBINHOOD CHAIN' })[k] || k.toUpperCase()}</span><div>${list && list.length ? list.slice(0, 4).map(t => `<em>${esc(t.name)}<b style="color:${(t.ch24 || 0) >= 0 ? 'var(--pos)' : 'var(--neg)'}">${pc(t.ch24)}</b></em>`).join('') : '<em>' + NA + '</em>'}</div></div>`).join('');
+    const row = (list) => list && list.length ? list.slice(0, 4).map(t => `<em>${esc(t.name)}<b style="color:${(t.ch24 || 0) >= 0 ? 'var(--pos)' : 'var(--neg)'}">${pc(t.ch24)}</b></em>`).join('') : '<em>' + NA + '</em>';
+    $('#pChainRows').innerHTML = Object.entries(m.chains || {}).map(([k, list]) => `<div class="crow" data-chain="${k}"><span>${({ solana: 'SOLANA', base: 'BASE', ethereum: 'ETHEREUM', robinhood: 'ROBINHOOD CHAIN' })[k] || k.toUpperCase()}</span><div>${row(list)}</div></div>`).join('');
+    // a chain the server could not refresh (its shared IP is rate-limited by GeckoTerminal) is read straight from
+    // GeckoTerminal by this browser instead; if that fails too, the row keeps its [DATA_UNAVAILABLE] marker
+    const GT = { solana: 'solana', base: 'base', ethereum: 'eth' };
+    Object.entries(m.chains || {}).filter(([k, list]) => GT[k] && !(list && list.length)).forEach(([k], i) => setTimeout(async () => {
+      try {
+        const r = await fetch(`https://api.geckoterminal.com/api/v2/networks/${GT[k]}/trending_pools`, { headers: { accept: 'application/json' } }); if (!r.ok) return;
+        const list = ((await r.json()).data || []).map(p => ({ name: p.attributes.name, ch24: Number(p.attributes.price_change_percentage && p.attributes.price_change_percentage.h24) }));
+        const el = document.querySelector(`#pChainRows .crow[data-chain="${k}"] > div`); if (el && list.length) el.innerHTML = row(list);
+      } catch (e) {}
+    }, i * 700));
     $('#pulseAt').textContent = (m.stale ? 'Cached ' : 'Updated ') + new Date(m.stale ? m.staleAt : m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
   const loadPulse = async () => { try { const r = await fetch('/api/macro'); if (r.ok) renderPulse(await r.json()); } catch (e) {} };

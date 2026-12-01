@@ -47,7 +47,7 @@ export async function scan(addr, hint) {
       if (base.hasMarket) sources.push("DexScreener");
       if (sec) sources.push("GoPlus Security");
       // SENTINEL-03: wallet-level flow from the deepest pool's recent trades
-      if (base.q.pool) { const tr = await settle(S.poolTrades(chain, base.q.pool)); wf = flowFromTrades(tr, base.q.liqUsd); if (wf) sources.push("GeckoTerminal trades"); }
+      if (base.q.pool) { const tr = await settle(S.poolTrades(chain, base.q.pool, addr)); wf = flowFromTrades(tr, base.q.liqUsd); if (wf) sources.push("GeckoTerminal trades"); }
     }
     if (!base.hasMarket && !base.hasSecurity && pairs == null) { const e = new Error("The data sources did not answer. Try again in a moment."); e.status = 503; throw e; }
     // nothing anywhere: an honest "not found", never a score built on empty data

@@ -338,7 +338,9 @@ section.band{position:relative;padding:clamp(80px,10vw,140px) 0}
 .closing .lead{margin:20px auto 34px;max-width:560px;color:#b6bcc7}
 
 /* footer */
-footer{border-top:1px solid var(--line);padding:60px 0 34px;overflow:hidden}
+footer{border-top:1px solid var(--line);padding:60px 0 34px;overflow:hidden;position:relative;isolation:isolate}
+/* the liquid chrome behind the footer gets bright highlights; a dark scrim keeps the small link text readable */
+footer::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(5,6,8,.78),rgba(5,6,8,.9) 55%,rgba(5,6,8,.72));pointer-events:none}
 .foot{display:flex;justify-content:space-between;gap:40px;flex-wrap:wrap}
 .foot .about{max-width:360px;color:var(--muted);font-size:14px;display:flex;flex-direction:column;gap:16px}
 .cols{display:flex;gap:64px;flex-wrap:wrap}

@@ -338,7 +338,9 @@ section.band{position:relative;padding:clamp(80px,10vw,140px) 0}
 .closing .lead{margin:20px auto 34px;max-width:560px;color:#b6bcc7}
 
 /* footer */
-footer{border-top:1px solid var(--line);padding:60px 0 34px;overflow:hidden}
+footer{border-top:1px solid var(--line);padding:60px 0 34px;overflow:hidden;position:relative;isolation:isolate}
+/* the liquid chrome behind the footer gets bright highlights; a dark scrim keeps the small link text readable */
+footer::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(5,6,8,.78),rgba(5,6,8,.9) 55%,rgba(5,6,8,.72));pointer-events:none}
 .foot{display:flex;justify-content:space-between;gap:40px;flex-wrap:wrap}
 .foot .about{max-width:360px;color:var(--muted);font-size:14px;display:flex;flex-direction:column;gap:16px}
 .cols{display:flex;gap:64px;flex-wrap:wrap}
@@ -878,7 +880,7 @@ html.view-open body{overflow:hidden}
   if (TK.symbol) $('#tkSym').textContent = TK.symbol;
   if (TK.address) $('#caText').textContent = TK.address;
   if (TK.buyUrl) { const bb = $('#buyBtn'); bb.href = TK.buyUrl; bb.textContent = 'Get ' + (TK.symbol || '$AETHER'); bb.style.display = 'inline-flex'; bb.target = '_blank'; bb.rel = 'noopener'; }
-  const L = CFG.links || {}; [['#lnX', L.x], ['#lnTg', L.telegram], ['#lnGh', L.github], ['#lnDocs', L.docs]].forEach(([id, u]) => { const a = $(id); if (u) { a.href = u; if (/^https?:/.test(u)) { a.target = '_blank'; a.rel = 'noopener'; } } else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); a.classList.add('soon'); a.title = 'Coming soon'; } });
+  const L = CFG.links || {}; [['#lnX', L.x], ['#lnTg', L.telegram], ['#lnGh', L.github], ['#lnDocs', L.docs]].forEach(([id, u]) => { const a = $(id); if (u) { a.href = u; if (/^https?:/.test(u)) { a.target = '_blank'; a.rel = 'noopener'; } } else a.remove(); });
   $('#copy').addEventListener('click', async () => { const lab = $('#copy span'); if (!TK.address) { lab.textContent = 'At launch'; setTimeout(() => lab.textContent = 'Copy', 1600); return; } try { await navigator.clipboard.writeText(TK.address); lab.textContent = 'Copied ✓'; } catch (e) { lab.textContent = 'Select & copy'; } setTimeout(() => lab.textContent = 'Copy', 1600); });
 
   /* live usage counters: shown only once real scans exist (no zeros on day one, no invented numbers) */
@@ -929,7 +931,18 @@ html.view-open body{overflow:hidden}
     const pc = v => v == null ? NA : (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
     const secs = (m.sectors || []).slice(0, 6);
     if (secs.length) $('#pSectors').innerHTML = secs.map((s, i) => { const up = (s.ch24 || 0) >= 0, a = Math.min(.42, .1 + Math.abs(s.ch24 || 0) / 25); return `<div class="tile${i === 0 ? ' big' : ''}" style="--c:${up ? '#5fd39a' : '#f07a6e'};--a:${a.toFixed(2)}"><b>${esc(s.name)}</b><div><div class="ch" style="color:${up ? 'var(--pos)' : 'var(--neg)'}">${pc(s.ch24)}</div><small>mcap ${fu(s.mcap)}</small></div></div>`; }).join('');
-    $('#pChainRows').innerHTML = Object.entries(m.chains || {}).map(([k, list]) => `<div class="crow"><span>${({ solana: 'SOLANA', base: 'BASE', ethereum: 'ETHEREUM', robinhood: 'ROBINHOOD CHAIN' })[k] || k.toUpperCase()}</span><div>${list && list.length ? list.slice(0, 4).map(t => `<em>${esc(t.name)}<b style="color:${(t.ch24 || 0) >= 0 ? 'var(--pos)' : 'var(--neg)'}">${pc(t.ch24)}</b></em>`).join('') : '<em>' + NA + '</em>'}</div></div>`).join('');
+    const row = (list) => list && list.length ? list.slice(0, 4).map(t => `<em>${esc(t.name)}<b style="color:${(t.ch24 || 0) >= 0 ? 'var(--pos)' : 'var(--neg)'}">${pc(t.ch24)}</b></em>`).join('') : '<em>' + NA + '</em>';
+    $('#pChainRows').innerHTML = Object.entries(m.chains || {}).map(([k, list]) => `<div class="crow" data-chain="${k}"><span>${({ solana: 'SOLANA', base: 'BASE', ethereum: 'ETHEREUM', robinhood: 'ROBINHOOD CHAIN' })[k] || k.toUpperCase()}</span><div>${row(list)}</div></div>`).join('');
+    // a chain the server could not refresh (its shared IP is rate-limited by GeckoTerminal) is read straight from
+    // GeckoTerminal by this browser instead; if that fails too, the row keeps its [DATA_UNAVAILABLE] marker
+    const GT = { solana: 'solana', base: 'base', ethereum: 'eth' };
+    Object.entries(m.chains || {}).filter(([k, list]) => GT[k] && !(list && list.length)).forEach(([k], i) => setTimeout(async () => {
+      try {
+        const r = await fetch(`https://api.geckoterminal.com/api/v2/networks/${GT[k]}/trending_pools`, { headers: { accept: 'application/json' } }); if (!r.ok) return;
+        const list = ((await r.json()).data || []).map(p => ({ name: p.attributes.name, ch24: Number(p.attributes.price_change_percentage && p.attributes.price_change_percentage.h24) }));
+        const el = document.querySelector(`#pChainRows .crow[data-chain="${k}"] > div`); if (el && list.length) el.innerHTML = row(list);
+      } catch (e) {}
+    }, i * 700));
     $('#pulseAt').textContent = (m.stale ? 'Cached ' : 'Updated ') + new Date(m.stale ? m.staleAt : m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
   const loadPulse = async () => { try { const r = await fetch('/api/macro'); if (r.ok) renderPulse(await r.json()); } catch (e) {} };
