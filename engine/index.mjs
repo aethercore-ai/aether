@@ -12,6 +12,9 @@ const cached = async (key, ttl, fn) => {
   return v;
 };
 const settle = async (p) => { try { return await p; } catch { return null; } };
+// last good value per key, served (marked stale) when a rate-limited source fails a refresh
+const lastGood = new Map();
+const staleOk = async (key, maxAge, fn) => { try { const v = await fn(); lastGood.set(key, { at: Date.now(), v }); return v; } catch (e) { const g = lastGood.get(key); if (g && Date.now() - g.at < maxAge) return { ...g.v, stale: true, staleAt: g.at }; throw e; } };
 
 export function validAddress(a) { return /^0x[0-9a-fA-F]{40}$/.test(a) || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a); }
 
@@ -48,6 +51,9 @@ export async function scan(addr, hint) {
     }
     if (!base.hasMarket && !base.hasSecurity && pairs == null) { const e = new Error("The data sources did not answer. Try again in a moment."); e.status = 503; throw e; }
     // nothing anywhere: an honest "not found", never a score built on empty data
+    // remember "not found" only when every source answered; a timeout must never block a real token
+    const certain = pairs != null && (!evm || (await ovP) && !(await ovP).failed);
+    if (!base.hasMarket && !base.hasSecurity && !certain) { const err = new Error("Some data sources did not answer in time, so AETHER cannot say yet whether this token exists. Try again in a moment; no scan was counted."); err.status = 503; throw err; }
     if (!base.hasMarket && !base.hasSecurity) { notFound.set(addr.toLowerCase(), Date.now()); if (notFound.size > 5000) notFound.delete(notFound.keys().next().value); const err = new Error("No market or contract data was found for this address on Solana, Base, Ethereum or Robinhood Chain. Check the address; no scan was counted."); err.status = 404; throw err; }
     return synthesize(addr, chain, base, wf, sources);
   });
@@ -55,7 +61,7 @@ export async function scan(addr, hint) {
 
 // /macro: global liquidity and regime, the sectors money is rotating into, and what trends on each chain
 export async function macro() {
-  return cached("macro", 180e3, async () => {
+  return cached("macro", 180e3, () => staleOk("macro", 6 * 3600e3, async () => {
     const [g, tr, px, sol, base, eth, rh] = await Promise.all([settle(S.cgGlobal()), settle(S.cgTrending()), settle(S.cgPrices()), settle(S.trendingPools("solana", 4)), settle(S.trendingPools("base", 4)), settle(S.trendingPools("ethereum", 4)), settle(S.robinhoodTrending(4))]);
     if (!g) { const e = new Error("The macro feed (CoinGecko) did not answer. Try again in a moment."); e.status = 503; throw e; }
     const change = g.market_cap_change_percentage_24h_usd;
@@ -71,12 +77,12 @@ export async function macro() {
       sources: ["CoinGecko global", "CoinGecko trending", "GeckoTerminal trending pools", "GOD'S EYE trending (Robinhood)"].filter((s, i) => [g, tr, sol || base || eth, rh][i]),
       at: Date.now()
     };
-  });
+  }));
 }
 
 // /flow <SECTOR>: a CoinGecko category's capital flow
 export async function sectorFlow(q) {
-  const cats = await cached("cg:cats", 600e3, () => S.cgCategories());
+  const cats = await cached("cg:cats", 600e3, async () => { try { const v = await S.cgCategories(); lastGood.set("cats", { at: Date.now(), v }); return v; } catch (e) { const g = lastGood.get("cats"); if (g && Date.now() - g.at < 24 * 3600e3) return g.v; throw e; } });
   const k = String(q || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
   if (!k) { const e = new Error("Name a sector, for example /flow ai agents, /flow meme or /flow rwa."); e.status = 400; throw e; }
   const alias = { ai: "ai agents", meme: "meme", memes: "meme", rwa: "real world assets", depin: "depin", l2: "layer 2", l1: "layer 1", defi: "decentralized finance" };

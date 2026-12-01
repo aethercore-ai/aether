@@ -401,7 +401,7 @@ async function smartScan(addr, mode) {
 }
 async function liveMacro() {
   let m; try { m = await E.macro(); } catch (e) { return note('MACRO', esc(e.message), 'NO DATA'); }
-  const c = card('<b>MACRO</b> · GLOBAL', true); c.querySelector('.sim').textContent = 'LIVE · ' + m.sources.length + ' SOURCES'; c.querySelector('.sim').style.color = 'var(--pos)';
+  const c = card('<b>MACRO</b> · GLOBAL', true); c.querySelector('.sim').textContent = m.stale ? 'CACHED · ' + new Date(m.staleAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'LIVE · ' + m.sources.length + ' SOURCES'; c.querySelector('.sim').style.color = m.stale ? 'var(--warn)' : 'var(--pos)';
   const pc = v => v == null ? NA : `<span style="color:${v >= 0 ? 'var(--pos)' : 'var(--neg)'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}%</span>`;
   const px = Object.entries(m.prices).filter(([, v]) => v).map(([k, v]) => `<span class="tag">${k} <b>${U(v.usd)}</b> ${pc(v.ch24)}</span>`).join('');
   const chainRows = Object.entries(m.chains).map(([k, list]) => `<tr><td>${E.CHAINS[k].label}</td><td>${list && list.length ? list.map(t => esc(t.name) + ' ' + pc(t.ch24)).join(' · ') : NA}</td></tr>`).join('');
@@ -483,10 +483,14 @@ function watchCmd(arg) {
 
 /* command handling */
 const cmd = $('#cmd'), sug = $('#suggest'); const hist = []; let hi = -1, si = -1;
+// commands typed while a scan is still running wait their turn instead of being dropped
+const queue = [];
 async function exec(raw) {
-  const v = raw.trim(); if (!v || busy) return; hist.unshift(v); hi = -1; cmd.value = ''; hideSug();
+  const v = raw.trim(); if (!v) return;
+  if (busy) { if (queue.length < 5) { queue.push(v); cmd.value = ''; hideSug(); $('#statusLine').textContent = 'QUEUED · ' + queue.length + ' WAITING'; } return; }
+  hist.unshift(v); hi = -1; cmd.value = ''; hideSug();
   const [c0, ...rest] = v.split(/\s+/); const c = c0.toLowerCase(), arg = rest.join(' ');
-  busy = true; $('#run').disabled = true;
+  busy = true;
   try {
     const isAddr = a => E.detectChain(a, '') !== null;
     if (c === '/flow' && arg && !isAddr(arg)) await sectorFlow(arg);
@@ -496,7 +500,7 @@ async function exec(raw) {
     else if (c === '/clear') { feed.innerHTML = ''; }
     else if (c === '/help') help();
     else note('UNKNOWN COMMAND', esc(c0) + ' is not a command. Try /help.');
-  } finally { busy = false; $('#run').disabled = false; feed.scrollTop = feed.scrollHeight; }
+  } finally { busy = false; feed.scrollTop = feed.scrollHeight; if (queue.length) setTimeout(() => exec(queue.shift()), 60); }
 }
 function hideSug() { sug.classList.remove('show'); si = -1; }
 function showSug() { const v = cmd.value.trim().toLowerCase(); if (!v.startsWith('/') || v.includes(' ')) return hideSug(); const m = CMDS.filter(([k]) => k.startsWith(v)); if (!m.length) return hideSug(); sug.innerHTML = m.map(([k, d], i) => `<button role="option" data-fill="${esc(k.split(' ')[0])} " class="${i === si ? 'on' : ''}"><span>${esc(k)}</span><span style="color:var(--dim)">${d}</span></button>`).join(''); sug.classList.add('show'); }

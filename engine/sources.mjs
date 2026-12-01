@@ -45,16 +45,20 @@ export async function poolTrades(chainKey, pool) {
   const C = CHAINS[chainKey]; if (!C.gecko || !pool) return null;
   const key = C.gecko + ":" + pool, hit = tradeCache.get(key); if (hit && Date.now() - hit.at < 120e3) return hit.v;
   const url = `https://api.geckoterminal.com/api/v2/networks/${C.gecko}/pools/${pool}/trades`;
-  let d; try { d = await getJSON(url, { ms: 10000 }); } catch (e) { if (e.status !== 429) throw e; await new Promise((r) => setTimeout(r, 2200)); d = await getJSON(url, { ms: 10000 }); }
+  let d; try { d = await getJSON(url, { ms: 10000 }); } catch (e) {
+    if (e.status === 429) { try { await new Promise((r) => setTimeout(r, 2200)); d = await getJSON(url, { ms: 10000 }); } catch (e2) { e = e2; } }
+    if (!d) { if (hit && Date.now() - hit.at < 15 * 60e3) return hit.v; throw e; } // rate limited: the last trades (up to 15 min old) beat none
+  }
   const v = (d.data || []).map((x) => x.attributes).map((a) => ({
     side: a.kind, usd: Number(a.volume_in_usd) || 0, wallet: String(a.tx_from_address || "").toLowerCase(), ts: Date.parse(a.block_timestamp) || 0, tx: a.tx_hash
   }));
   tradeCache.set(key, { at: Date.now(), v }); if (tradeCache.size > 500) tradeCache.delete(tradeCache.keys().next().value);
   return v;
 }
+const trendCache = new Map();
 export async function trendingPools(chainKey, n = 6) {
   const C = CHAINS[chainKey]; if (!C.gecko) return null;
-  const d = await getJSON(`https://api.geckoterminal.com/api/v2/networks/${C.gecko}/trending_pools`, { ms: 10000 });
+  let d; try { d = await getJSON(`https://api.geckoterminal.com/api/v2/networks/${C.gecko}/trending_pools`, { ms: 10000 }); trendCache.set(C.gecko, d); } catch (e) { d = trendCache.get(C.gecko); if (!d) throw e; }
   return (d.data || []).slice(0, n).map((p) => ({ name: p.attributes.name, ch24: Number(p.attributes.price_change_percentage?.h24), vol24: Number(p.attributes.volume_usd?.h24), liq: Number(p.attributes.reserve_in_usd) }));
 }
 
@@ -91,7 +95,8 @@ export async function cgPrices() { return getJSON("https://api.coingecko.com/api
 
 // ---------- chain detection: an EVM address is looked up on every EVM chain, not assumed ----------
 // a quick Robinhood lookup, started in parallel with DexScreener so an unknown token never waits in line
-export const rhOverview = (addr) => settle(getJSON(GODSEYE + `/defi/token_overview?address=${addr}`, { ms: 4000, headers: { ...(GODSEYE_KEY ? { "x-api-key": GODSEYE_KEY } : {}), "x-chain": "robinhood" } }));
+// resolves to the overview, or { missing: true } on a definite 404, or { failed: true } on a timeout or error
+export const rhOverview = (addr) => getJSON(GODSEYE + `/defi/token_overview?address=${addr}`, { ms: 8000, headers: { ...(GODSEYE_KEY ? { "x-api-key": GODSEYE_KEY } : {}), "x-chain": "robinhood" } }).catch((e) => (e.status === 404 ? { missing: true } : { failed: true }));
 export async function detectChain(addr, hint, pairs, ovP) {
   if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(addr)) return "solana";
   if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) return null;
