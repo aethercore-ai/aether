@@ -358,6 +358,48 @@ html.io .hero .h-in:nth-of-type(2){animation-delay:.1s}
 @keyframes heroIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
 /* phones: no live blur over the shader, no full-screen grain layer (both are expensive to composite) */
 @media(max-width:760px){body::after{display:none}.live .shine{animation:none;display:none}.live{backdrop-filter:none;-webkit-backdrop-filter:none;background:linear-gradient(180deg,rgba(14,15,19,.97),rgba(8,9,11,.98))}.chains span{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(8,8,10,.85)}.nav.scrolled{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(2,2,3,.95)}.mark .halo{animation:none}}
+/* ===== motion layer ===== */
+/* 1 zoom-through */
+#zt{position:fixed;inset:0;z-index:150;display:grid;place-items:center;pointer-events:none;background:rgba(0,0,0,0);visibility:hidden}
+#zt img{width:min(30vmin,240px);opacity:0;transform:scale(.7);filter:drop-shadow(0 0 40px rgba(235,240,250,.35))}
+#zt i{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.9),rgba(255,255,255,0) 40%);opacity:0;mix-blend-mode:screen}
+#zt.go{visibility:visible;animation:ztBg .9s cubic-bezier(.7,0,.2,1) forwards}
+#zt.go img{animation:ztImg .9s cubic-bezier(.7,0,.25,1) forwards}
+#zt.go i{animation:ztFlash .9s ease-out forwards}
+#zt.out{animation:ztOut .6s ease forwards!important}
+@keyframes ztBg{0%{background:rgba(0,0,0,0)}35%,100%{background:rgba(0,0,0,1)}}
+@keyframes ztImg{0%{opacity:0;transform:scale(.7)}25%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(26)}}
+@keyframes ztFlash{0%,55%{opacity:0}75%{opacity:1}100%{opacity:0}}
+@keyframes ztOut{to{opacity:0;visibility:hidden}}
+/* 2 beams */
+.beams{position:relative;height:150px;margin:-20px 0 10px}
+.beams img{position:absolute;left:50%;top:6px;width:48px;height:48px;transform:translateX(-50%) scale(.6);opacity:0;transition:opacity .8s,transform 1s cubic-bezier(.2,.7,.2,1);filter:drop-shadow(0 0 14px rgba(235,240,250,.45))}
+.beams svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.beams .bm{fill:none;stroke:url(#bmG);stroke-width:1.2;stroke-dasharray:var(--len);stroke-dashoffset:var(--len);transition:stroke-dashoffset 1.6s cubic-bezier(.65,0,.35,1)}
+.beams .pulse{opacity:0;transition:opacity .6s 1.4s}
+.beams.on img{opacity:1;transform:translateX(-50%) scale(1)}
+.beams.on .bm{stroke-dashoffset:0}.beams.on .pulse{opacity:1}
+.agents.linked .agent:nth-child(4){animation:core 2.4s ease-in-out 1.6s infinite}
+@keyframes core{50%{box-shadow:0 0 0 1px rgba(255,255,255,.22),0 0 46px -6px rgba(235,240,250,.35),0 30px 80px -40px rgba(0,0,0,.9)}}
+/* 4 magnetic chrome buttons with a sheen */
+.btn,.ico{translate:var(--tx,0px) var(--ty,0px);transition:transform .35s var(--ease),box-shadow .35s var(--ease),filter .35s,translate .35s var(--ease);overflow:hidden}
+.btn::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%)}
+.btn:hover::after{transform:translateX(120%);transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+/* 5 wordmark light */
+.bigword{background:radial-gradient(circle at var(--wx,50%) var(--wy,40%),rgba(255,255,255,.85),rgba(255,255,255,0) 22%) no-repeat,linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.02) 85%);background-size:0 0,100% 100%;-webkit-background-clip:text;background-clip:text}
+.bigword.lit{background-size:100% 100%,100% 100%}
+/* 6 heading sheen */
+.ln>span{background-image:linear-gradient(110deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%),var(--chrome);background-size:260% 100%,100% 100%;background-repeat:no-repeat;background-position:160% 0,0 0}
+.sheen .ln>span{animation:sheen 1.5s cubic-bezier(.4,0,.2,1) forwards}
+.sheen .ln:nth-child(2)>span{animation-delay:.12s}
+@keyframes sheen{to{background-position:-60% 0,0 0}}
+/* 7 thorn glints */
+.thorn .run{fill:none;stroke:#fff;stroke-width:1.4;stroke-dasharray:60 1400;stroke-dashoffset:60;opacity:0}
+.thorn.glint .run{animation:run 1.4s cubic-bezier(.45,0,.55,1) forwards}
+.thorn.glint .spk{animation:spark 1.2s ease-out}
+@keyframes run{0%{opacity:0;stroke-dashoffset:60}15%{opacity:1}100%{opacity:0;stroke-dashoffset:-1100}}
+@keyframes spark{40%{filter:drop-shadow(0 0 10px #fff) drop-shadow(0 0 22px rgba(255,255,255,.8));transform:scale(1.4)}}
+.thorn .spk{transform-box:fill-box;transform-origin:center}
 /* reveal fallbacks (GSAP takes over when it loads) */
 .reveal{opacity:0;transform:translateY(26px);transition:opacity 1s var(--ease),transform 1s var(--ease)}
 .reveal.in{opacity:1;transform:none}
@@ -756,6 +798,7 @@ html.view-open body{overflow:hidden}
 
 
 <script src="/assets/chrome.js" defer></script>
+<script src="/assets/motion.js" defer></script>
 
 <script>
 /* single-file router: #/terminal and #/docs open the terminal and the handbook full screen */

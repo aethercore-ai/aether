@@ -11,7 +11,7 @@ const page = fs.readFileSync(path.join(here, "index.src.html"), "utf8").replace(
 if (!page.includes("__CONFIG__")) throw new Error("config placeholder missing");
 // version the long-cached assets so a deploy is picked up at once
 const hash = (f) => (crypto.createHash("sha256").update(fs.readFileSync(path.join(here, "assets", f))).digest("hex").slice(0, 10));
-const versioned = (html) => ["chrome.js", "logo-a-512.webp", "logo-a-160.png", "chrome-bg.jpg", "og.jpg"].reduce((h, f) => h.split("/assets/" + f + "\"").join("/assets/" + f + "?v=" + hash(f) + "\""), html);
+const versioned = (html) => ["chrome.js", "motion.js", "logo-a-512.webp", "logo-a-160.png", "chrome-bg.jpg", "og.jpg"].reduce((h, f) => h.split("/assets/" + f + "\"").join("/assets/" + f + "?v=" + hash(f) + "\""), html);
 fs.writeFileSync(path.join(out, "index.html"), versioned(page));
 for (const [src, dst] of [["app.html", "frame-terminal.html"], ["docs.html", "frame-docs.html"]]) fs.writeFileSync(path.join(out, dst), fs.readFileSync(path.join(here, src), "utf8"));
 fs.mkdirSync(path.join(out, "assets"), { recursive: true });
