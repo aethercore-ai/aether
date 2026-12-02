@@ -37,7 +37,8 @@ table.log a{color:var(--text)}
 </head>
 <body>
 <div class="wrap">
-  <h1><b>AETHER</b> · owner panel</h1>
+  <h1><b>AETHER</b> · settings</h1>
+  <p style="margin:0 0 6px"><a href="./" id="backDesk" style="color:#8a90a0;font:13px ui-monospace,monospace">← Launch desk (CA, buy back, dev burn)</a></p>
   <p class="sub">Private. Keep this link to yourself. Changes go live on the site immediately.</p>
 
   <div class="card"><h2><i>00</i>Today</h2>
@@ -90,7 +91,8 @@ table.log a{color:var(--text)}
   <div class="bar"><span class="msg" id="msg">Loading…</span><button id="save">Save and publish</button></div>
 </div>
 <script>
-const KEY = location.pathname.split("/owner-")[1] || "";
+document.addEventListener("DOMContentLoaded",()=>{const b=document.getElementById("backDesk");if(b)b.href="/owner-"+((location.pathname.match(/owner-([0-9a-f]+)/)||[])[1]||"");});
+const KEY = (location.pathname.match(/owner-([0-9a-f]+)/) || [])[1] || "";
 const $ = (s) => document.querySelector(s);
 const api = async (m, body) => { const r = await fetch("/api/panel/config", { method: m, headers: { "content-type": "application/json", "x-panel-key": KEY }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json(); if (!r.ok) throw new Error(j.error || "Request failed"); return j; };
 const say = (t, c) => { const m = $("#msg"); m.textContent = t; m.className = "msg " + (c || ""); };
@@ -117,7 +119,7 @@ $("#save").onclick = async () => {
 </script>
 <script type="module">
 import { getWallet, pickAccount } from "/assets/wallet.js?v=1";
-const KEY = location.pathname.split("/owner-")[1] || "";
+const KEY = (location.pathname.match(/owner-([0-9a-f]+)/) || [])[1] || "";
 const $ = (s) => document.querySelector(s);
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const n = (x, d = 0) => Number(x || 0).toLocaleString("en-US", { maximumFractionDigits: d });

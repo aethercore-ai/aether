@@ -1,6 +1,6 @@
 {
   "name": "aethercore-cli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "AETHER-CORE on-chain intelligence from your terminal and your AI agent (MCP): four-agent token scans for Solana, Base, Ethereum and Robinhood Chain.",
   "bin": { "aethercore": "bin/aethercore.js" },
   "files": ["bin/", "README.md", "LICENSE"],

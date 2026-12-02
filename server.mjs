@@ -28,7 +28,7 @@ const DEFAULT_CFG = {
     { name: "DESK", hold: "", scans: "", commands: ["/scan", "/macro", "/forensics", "/flow", "/watch"] }
   ],
   previewScans: 10,
-  links: { x: "", telegram: "", docs: "#/docs", github: "" },
+  links: { x: "https://x.com/useaether_ai", telegram: "", docs: "#/docs", github: "https://github.com/aethercore-ai/aether" },
   liveData: true
 };
 let CFG = { ...DEFAULT_CFG, ...rd("config.json", {}) };
@@ -105,11 +105,15 @@ function verifySolana(address, message, sigB64) {
 const MAX_BODY = 16 * 1024;
 const readBody = (req) => new Promise((ok, no) => { let b = ""; req.on("data", (c) => { b += c; if (b.length > MAX_BODY) { no(Object.assign(new Error("Body too large"), { status: 413 })); req.destroy(); } }); req.on("end", () => { try { ok(b ? JSON.parse(b) : {}); } catch { no(Object.assign(new Error("Bad JSON"), { status: 400 })); } }); });
 const SEC = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "SAMEORIGIN", "permissions-policy": "camera=(), microphone=(), geolocation=()" };
+// pages: scripts, styles and fonts from this origin; data from the two APIs the browser calls itself (GeckoTerminal fallback, Robinhood RPC)
+const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https:", "font-src 'self' data:",
+  "connect-src 'self' https://api.geckoterminal.com https://rpc.mainnet.chain.robinhood.com", "frame-src 'self'", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"].join("; ");
 // text responses over 1 KB are gzipped when the client accepts it (nginx does the same in production; this covers direct runs)
 const gz = (res) => String((res.req && res.req.headers["accept-encoding"]) || "").includes("gzip");
 const send = (res, code, body, extra = {}) => {
   const s = typeof body === "string" ? body : JSON.stringify(body);
-  const head = { "content-type": typeof body === "string" && s.startsWith("<") ? "text/html; charset=utf-8" : "application/json; charset=utf-8", "cache-control": "no-store", vary: "Accept-Encoding", ...SEC, ...extra };
+  const html = typeof body === "string" && s.startsWith("<");
+  const head = { "content-type": html ? "text/html; charset=utf-8" : "application/json; charset=utf-8", "cache-control": "no-store", vary: "Accept-Encoding", ...SEC, ...(html ? { "content-security-policy": CSP } : {}), ...extra };
   if (s.length > 1024 && gz(res)) { const z = zlib.gzipSync(s, { level: 6 }); res.writeHead(code, { ...head, "content-encoding": "gzip", "content-length": z.length }); return res.end(z); }
   res.writeHead(code, head); res.end(s);
 };
@@ -126,6 +130,7 @@ let PAGE = null; const page = () => (PAGE ??= fs.readFileSync(path.join(PUB, "in
 // function replacers: a "$" sequence in the owner's config (e.g. a ticker) must never be read as a replace pattern
 const html = () => page().replace("__CONFIG__", () => JSON.stringify(publicCfg()).replace(/</g, "\\u003c"));
 const PANEL_HTML = fs.readFileSync(path.join(ROOT, "web", "panel.html"), "utf8");
+const LAUNCH_HTML = fs.readFileSync(path.join(ROOT, "web", "launch.html"), "utf8");   // the simple launch desk: CA, buy back in dollars, dev burn
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x"); const p = url.pathname;
@@ -232,7 +237,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === "/terminal" || p === "/app") { res.writeHead(302, { location: "/#/terminal" }); return res.end(); }
     if (p === "/docs") { res.writeHead(302, { location: "/#/docs" }); return res.end(); }
-    if (p === "/owner-" + panel.key) return send(res, 200, PANEL_HTML, { "x-robots-tag": "noindex", "referrer-policy": "no-referrer" });
+    if (p === "/owner-" + panel.key) return send(res, 200, LAUNCH_HTML, { "x-robots-tag": "noindex", "referrer-policy": "no-referrer" });
+    if (p === "/owner-" + panel.key + "/settings") return send(res, 200, PANEL_HTML, { "x-robots-tag": "noindex", "referrer-policy": "no-referrer" });
     if (p.startsWith("/assets/")) { // images, video, the chrome layer and vendored libraries; one sub-folder at most, no traversal
       const rel = p.slice(8); if (!/^([\w.-]+\/)?[\w.-]+$/.test(rel) || rel.includes("..")) return send(res, 404, { error: "Not found." });
       const f = rel; const fp = path.join(PUB, "assets", rel);

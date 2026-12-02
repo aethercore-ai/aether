@@ -7,7 +7,9 @@
 <a href="https://aethercoreai.xyz">Website</a> ·
 <a href="https://aethercoreai.xyz/#/terminal">Terminal</a> ·
 <a href="https://aethercoreai.xyz/#/docs">Docs</a> ·
-<a href="https://www.npmjs.com/package/aethercore-cli">npm</a>
+<a href="https://www.npmjs.com/package/aethercore-cli">npm</a> ·
+<a href="https://github.com/aethercore-ai/aether">GitHub</a> ·
+<a href="https://x.com/useaether_ai">X @useaether_ai</a>
 </p>
 
 ---

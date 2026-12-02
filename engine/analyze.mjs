@@ -12,10 +12,22 @@ const SOL_POOL_OWNERS = ["5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1", "GpMZbS
 const imb = (b, s) => (b + s) ? (b - s) / (b + s) * 100 : null;
 
 // ---------- Solana / Base / Ethereum: DexScreener + GoPlus ----------
+// A token can have a broken or spoofed pool (a fake quote token with made-up liquidity) whose USD price is far off every
+// other pool. Picking pools by liquidity would then report a nonsense price and market cap. When at least three pools
+// quote a price, any pool more than 3x away from the median price is dropped before anything is computed.
+export function dropPriceOutliers(pairs) {
+  const priced = pairs.filter((p) => num(p.priceUsd) > 0);
+  if (priced.length < 3) return pairs;
+  const ps = priced.map((p) => num(p.priceUsd)).sort((a, b) => a - b);
+  const mid = ps.length % 2 ? ps[(ps.length - 1) / 2] : (ps[ps.length / 2 - 1] + ps[ps.length / 2]) / 2;
+  const keep = pairs.filter((p) => { const v = num(p.priceUsd); return !(v > 0) || (v / mid < 3 && mid / v < 3); });
+  return keep.length ? keep : pairs;
+}
 export function fromDexGoplus(addr, chainKey, pairsAll, s, now = Date.now()) {
   const C = CHAINS[chainKey], low = addr.toLowerCase();
   let pairs = (pairsAll || []).filter((p) => p.baseToken && (C.evm ? p.baseToken.address.toLowerCase() === low : p.baseToken.address === addr));
   const onChain = pairs.filter((p) => p.chainId === C.dex); if (onChain.length) pairs = onChain; else pairs = [];
+  pairs = dropPriceOutliers(pairs);
   pairs.sort((a, b) => (num(b.liquidity?.usd) || 0) - (num(a.liquidity?.usd) || 0));
   const top = pairs[0] || null;
   const sum = (fn) => pairs.reduce((a, p) => a + (fn(p) || 0), 0) || null;

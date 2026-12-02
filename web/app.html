@@ -539,12 +539,13 @@ async function exec(raw) {
   try {
     const isAddr = a => E.detectChain(a, '') !== null;
     if (c === '/flow' && arg && !isAddr(arg)) await sectorFlow(arg);
-    else if (c === '/scan' || c === '/forensics' || c === '/flow' || (!c.startsWith('/') && v.length > 20)) { const addr = c.startsWith('/') ? arg : v; if (!addr) note(esc(c.toUpperCase()), `Add a contract address, e.g. <span style="font-family:var(--mono)">${esc(c)} 0x4ed4…efed</span>${c === '/flow' ? ' or a sector: <span style="font-family:var(--mono)">/flow ai agents</span>' : ''}.`); else await smartScan(addr, c.startsWith('/') ? c.slice(1) : 'scan'); }
+    else if (c === '/scan' || c === '/forensics' || c === '/flow' || (!c.startsWith('/') && isAddr(v))) { const addr = c.startsWith('/') ? arg : v; if (!addr) note(esc(c.toUpperCase()), `Add a contract address, e.g. <span style="font-family:var(--mono)">${esc(c)} 0x4ed4…efed</span>${c === '/flow' ? ' or a sector: <span style="font-family:var(--mono)">/flow ai agents</span>' : ''}.`); else await smartScan(addr, c.startsWith('/') ? c.slice(1) : 'scan'); }
     else if (c === '/macro') await liveMacro();
     else if (c === '/watch') watchCmd(arg);
     else if (c === '/clear') { feed.innerHTML = ''; }
     else if (c === '/help') help();
-    else note('UNKNOWN COMMAND', esc(c0) + ' is not a command. Try /help.');
+    else if (!c.startsWith('/')) note('PASTE A CONTRACT', 'AETHER reads contracts, not questions. Paste a token address (0x… or a Solana address) to scan it, or type <b>/help</b> for every command.');
+    else note('UNKNOWN COMMAND', esc(c0) + ' is not a command. Try <b>/help</b>.');
   } finally { busy = false; feed.scrollTop = feed.scrollHeight; if (queue.length) setTimeout(() => exec(queue.shift()), 60); }
 }
 function hideSug() { sug.classList.remove('show'); si = -1; }

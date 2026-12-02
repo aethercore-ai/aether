@@ -1,6 +1,6 @@
 // Offline tests: scoring rules, the Robinhood adapter and the narrative number guard. No network.
 import assert from "node:assert/strict";
-import { fromDexGoplus, fromRobinhood, flowFromTrades, synthesize } from "../engine/analyze.mjs";
+import { fromDexGoplus, fromRobinhood, flowFromTrades, synthesize, dropPriceOutliers } from "../engine/analyze.mjs";
 import { guard } from "../engine/narrate.mjs";
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok", name); };
 const pair = { chainId: "base", baseToken: { address: "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", symbol: "TST", name: "Test" }, priceUsd: "1", marketCap: 1_000_000, liquidity: { usd: 30_000 }, volume: { h24: 50_000, h1: 2_000 }, txns: { h1: { buys: 10, sells: 30 }, h24: { buys: 100, sells: 120 } }, priceChange: { h24: -10 }, pairCreatedAt: Date.now() - 5 * 864e5, pairAddress: "0xpool", dexId: "uniswap" };
@@ -39,5 +39,12 @@ t("narrative guard rejects invented numbers", () => {
   const payload = { conviction: 41, liquidity: "$3.2M", top10: "27.4%" };
   assert.deepEqual(guard("Conviction 41% with top-10 at 27.4% and $3.2M liquidity.", payload), []);
   assert.deepEqual(guard("Price targets 0.85 within 48 hours.", payload), ["0.85", "48"]);
+});
+t("a spoofed pool with a price far from the others is ignored", () => {
+  const mk = (q, price, liq) => ({ chainId: "solana", dexId: "meteora", baseToken: { address: "TOK", symbol: "TOK" }, quoteToken: { symbol: q }, priceUsd: String(price), liquidity: { usd: liq }, marketCap: price * 1e9, fdv: price * 1e9, pairAddress: q + price });
+  const pairs = [mk("SOL", 0.0167, 634000), mk("SOL", 0.0164, 440000), mk("USDC", 0.0165, 54000), mk("MM", 333.25, 24000000)];
+  assert.equal(dropPriceOutliers(pairs).length, 3);
+  const q = fromDexGoplus("TOK", "solana", pairs, null).q;
+  assert.ok(q.price < 0.02 && q.mcap < 2e7, "price and mcap come from the real pools");
 });
 console.log(`\n${n} passed`);
