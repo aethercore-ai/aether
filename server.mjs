@@ -64,10 +64,23 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 let sessions = rd("sessions.json", {});
 const nonces = new Map();
 const cookie = (req, k) => (req.headers.cookie || "").split(/;\s*/).map((c) => c.split("=")).find(([a]) => a === k)?.[1];
-const ipOf = (req) => String(req.headers["x-real-ip"] || req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+// the client address: proxy headers are trusted only when the request came from the local nginx (it overwrites them with the real
+// address from the PROXY protocol); a direct caller cannot pick its own address to dodge the quota or the rate limit
+const LOOP = /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/;
+const ipOf = (req) => { const ra = req.socket.remoteAddress || ""; if (!LOOP.test(ra)) return ra; return String(req.headers["x-real-ip"] || req.headers["x-forwarded-for"] || ra).split(",")[0].trim(); };
+const checking = new Set(); // sessions whose balance is being re-read (kept out of sessions.json)
 function who(req) {
   const s = sessions[cookie(req, "aeth") || ""];
-  if (s && s.exp > Date.now()) return { id: "w:" + s.wallet.toLowerCase(), wallet: s.wallet, tier: s.tier, balance: s.balance };
+  if (s && s.exp > Date.now()) {
+    // the tier follows the wallet: re-read the balance every 10 minutes, so selling after sign-in drops the tier
+    const sid = cookie(req, "aeth");
+    if (!checking.has(sid) && Date.now() - (s.checked || 0) > 10 * 60e3) {
+      checking.add(sid);
+      balanceOf(s.wallet).then((b) => { let t = null; CFG.tiers.forEach((x, i) => { const h = num(x.hold); if (h != null && b >= h) t = i; }); s.balance = b; s.tier = t; s.checked = Date.now(); })
+        .catch(() => {}).finally(() => checking.delete(sid));
+    }
+    return { id: "w:" + s.wallet.toLowerCase(), wallet: s.wallet, tier: s.tier, balance: s.balance };
+  }
   return { id: "ip:" + crypto.createHash("sha256").update(ipOf(req)).digest("hex").slice(0, 20), wallet: null, tier: null };
 }
 const tierOf = (u) => (u.tier != null ? CFG.tiers[u.tier] : null);
@@ -171,6 +184,8 @@ const server = http.createServer(async (req, res) => {
         if (evm ? !ethers.isAddress(address) : !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address || "")) return send(res, 400, { error: `Connect a ${evm ? "EVM" : "Solana"} wallet: ${CFG.token.symbol} lives on ${core.CHAINS[CFG.token.chain].label}.` });
         const n = crypto.randomBytes(12).toString("hex");
         const message = `AETHER-CORE sign-in\nWallet: ${address}\nNonce: ${n}\nIssued: ${new Date().toISOString()}\nThis signature only proves you own the wallet. It costs nothing and moves no funds.`;
+        for (const [k, v] of nonces) if (Date.now() - v.at > 300e3) nonces.delete(k);   // expired requests go, and the map cannot grow without end
+        if (nonces.size > 5000) return send(res, 429, { error: "Too many sign-ins right now. Try again in a minute." });
         nonces.set(String(address).toLowerCase(), { message, at: Date.now() });
         return send(res, 200, { message });
       }
@@ -184,7 +199,7 @@ const server = http.createServer(async (req, res) => {
         const balance = await balanceOf(address);
         let tier = null; CFG.tiers.forEach((t, i) => { const h = num(t.hold); if (h != null && balance >= h) tier = i; });
         const sid = crypto.randomBytes(24).toString("hex");
-        sessions[sid] = { wallet: address, tier, balance, exp: Date.now() + 12 * 3600e3 };
+        sessions[sid] = { wallet: address, tier, balance, checked: Date.now(), exp: Date.now() + 12 * 3600e3 };
         for (const [k, s] of Object.entries(sessions)) if (s.exp < Date.now()) delete sessions[k];
         wr("sessions.json", sessions);
         return send(res, 200, { ok: true, me: meOf({ id: "w:" + address.toLowerCase(), wallet: address, tier, balance }) }, { "set-cookie": `aeth=${sid}; Path=/; Max-Age=43200; HttpOnly; SameSite=Lax${req.headers["x-forwarded-proto"] === "https" ? "; Secure" : ""}` });

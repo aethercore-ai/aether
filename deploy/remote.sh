@@ -9,12 +9,20 @@ if [ -f "$APP/server.mjs" ]; then mkdir -p /opt/aether-bak; tar --exclude=node_m
 for d in engine web test; do rm -rf "${APP:?}/$d"; done
 tar -xzf /tmp/aether.tgz -C "$APP" && rm -f /tmp/aether.tgz
 (cd "$APP" && npm ci --omit=dev --no-audit --no-fund --silent && node web/build.mjs && node test/engine.test.mjs | tail -1)
-touch "$DATA/aether.env"; chmod 600 "$DATA/aether.env"
+# AETHER runs as its own unprivileged user; it may only write its data folder. The Claude key file stays root-only:
+# systemd reads it before dropping privileges, so the AETHER process itself cannot read the file.
+id aether >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin aether
+touch "$DATA/aether.env"; chown root:root "$DATA/aether.env"; chmod 600 "$DATA/aether.env"
+find "$DATA" -mindepth 1 ! -name aether.env -exec chown aether:aether {} +; chown aether:aether "$DATA"; chmod 700 "$DATA"
+find "$DATA" -type f ! -name aether.env -exec chmod 600 {} +; find "$DATA" -mindepth 1 -type d -exec chmod 700 {} +
+chown -R root:root "$APP"; chmod -R go-w "$APP"
 cat > /etc/systemd/system/aether.service <<UNIT
 [Unit]
 Description=AETHER-CORE terminal
 After=network.target
 [Service]
+User=aether
+Group=aether
 WorkingDirectory=$APP
 ExecStart=$(command -v node) server.mjs
 Environment=NODE_ENV=production
@@ -27,6 +35,22 @@ Restart=always
 RestartSec=3
 MemoryMax=300M
 CPUQuota=50%
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=$DATA
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictNamespaces=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
 [Install]
 WantedBy=multi-user.target
 UNIT
