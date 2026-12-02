@@ -5,9 +5,20 @@ export { NA, usd, pct };
 export const CHAINS = S.CHAINS;
 
 const cache = new Map();
-const cached = async (key, ttl, fn) => {
-  const hit = cache.get(key); if (hit && Date.now() - hit.at < ttl) return hit.v;
-  const v = await fn(); cache.set(key, { at: Date.now(), v });
+// fresh within ttl; between ttl and stale the old value is served at once while one refresh runs in the background,
+// so a visitor never waits on a cold scan of a token that was read a minute ago. Identical in-flight reads share one call.
+const inflight = new Map();
+const refresh = (key, fn) => {
+  if (inflight.has(key)) return inflight.get(key);
+  const p = (async () => { try { const v = await fn(); cache.set(key, { at: Date.now(), v }); return v; } finally { inflight.delete(key); } })();
+  inflight.set(key, p);
+  return p;
+};
+const cached = async (key, ttl, fn, stale = 0) => {
+  const hit = cache.get(key), age = hit ? Date.now() - hit.at : Infinity;
+  if (hit && age < ttl) return hit.v;
+  if (hit && age < ttl + stale) { refresh(key, fn).catch(() => {}); return hit.v; }
+  const v = await refresh(key, fn);
   if (cache.size > 2000) for (const [k, x] of cache) if (Date.now() - x.at > 600e3) cache.delete(k);
   return v;
 };
@@ -56,7 +67,7 @@ export async function scan(addr, hint) {
     if (!base.hasMarket && !base.hasSecurity && !certain) { const err = new Error("Some data sources did not answer in time, so AETHER cannot say yet whether this token exists. Try again in a moment; no scan was counted."); err.status = 503; throw err; }
     if (!base.hasMarket && !base.hasSecurity) { notFound.set(addr.toLowerCase(), Date.now()); if (notFound.size > 5000) notFound.delete(notFound.keys().next().value); const err = new Error("No market or contract data was found for this address on Solana, Base, Ethereum or Robinhood Chain. Check the address; no scan was counted."); err.status = 404; throw err; }
     return synthesize(addr, chain, base, wf, sources);
-  });
+  }, 180e3);
 }
 
 // /macro: global liquidity and regime, the sectors money is rotating into, and what trends on each chain

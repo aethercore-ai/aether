@@ -27,7 +27,12 @@ button:disabled{opacity:.5;cursor:wait}
 .msg{flex:1;font:13px var(--mono);color:var(--muted)}.msg.ok{color:var(--pos)}.msg.err{color:var(--neg)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.stat{border:1px solid var(--line);border-radius:12px;padding:14px}.stat small{font:10.5px var(--mono);letter-spacing:.12em;color:var(--dim)}.stat b{display:block;font:300 24px Inter,system-ui;margin-top:4px}
 .note{color:var(--dim);font-size:13px;margin:10px 0 0}
-@media(max-width:640px){.row,.row3,.stats{grid-template-columns:1fr}}
+button.sec{background:transparent;color:var(--text);border:1px solid #3a4052}
+.pill{border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:13px var(--mono);color:var(--muted);background:#07080d}
+.msg2{font:13px var(--mono);color:var(--muted);margin:8px 0 0;min-height:1em}.msg2.ok{color:var(--pos)}.msg2.err{color:var(--neg)}
+table.log{width:100%;border-collapse:collapse;font:12.5px var(--mono)}table.log th,table.log td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}table.log th{color:var(--dim);font-weight:500}
+table.log a{color:var(--text)}
+@media(max-width:640px){.row,.row3,.stats{grid-template-columns:1fr!important}}
 </style>
 </head>
 <body>
@@ -58,6 +63,30 @@ button:disabled{opacity:.5;cursor:wait}
     <div class="row"><div><label for="lgh">GitHub</label><input id="lgh" placeholder="https://github.com/…"></div><div><label for="ldocs">Docs</label><input id="ldocs" placeholder="#/docs"></div></div>
   </div>
 
+  <div class="card" id="ops"><h2><i>04</i>Launch · CA, buy &amp; burn, dev burn</h2>
+    <p class="note" style="margin:0 0 6px">Your wallet signs every transaction here. The server only prepares and checks them; it never holds a key.</p>
+    <div class="stats" id="tStats"><div class="stat"><small>SUPPLY BURNED</small><b>—</b></div><div class="stat"><small>BOUGHT BACK</small><b>—</b></div><div class="stat"><small>DEV TOKENS BURNED</small><b>—</b></div></div>
+
+    <label for="caIn">1 · Post the CA (Pons launch on Robinhood Chain)</label>
+    <div class="row3" style="grid-template-columns:1fr auto"><input id="caIn" placeholder="0x… the $AETHER contract" spellcheck="false" autocomplete="off"><button id="caSave" class="sec">Post CA</button></div>
+    <p class="note" id="caNow"></p><p class="msg2" id="caMsg"></p>
+
+    <label>Wallet</label>
+    <div class="row3" style="grid-template-columns:1fr auto"><div class="pill" id="who">Not connected</div><button id="connect" class="sec">Connect wallet</button></div>
+
+    <label for="usd">2 · Buy &amp; burn (dollars)</label>
+    <div class="row3" style="grid-template-columns:1fr auto auto"><input id="usd" inputmode="decimal" placeholder="e.g. 10"><button id="quote" class="sec">Quote</button><button id="buy" disabled>Buy &amp; burn</button></div>
+    <div class="pill" id="qBox" hidden></div><p class="msg2" id="buyMsg"></p>
+
+    <label>3 · Dev burn: every token in the connected wallet → 0x…dEaD</label>
+    <div class="row3" style="grid-template-columns:1fr auto"><div class="pill" id="devBox">Post the CA and connect the dev wallet.</div><button id="devBurn" disabled>Burn all</button></div>
+    <p class="msg2" id="devMsg"></p>
+
+    <label>Burn log (checked on chain)</label>
+    <div style="overflow:auto"><table class="log"><thead><tr><th>When</th><th>Type</th><th>Amount</th><th>Paid</th><th>Tx</th></tr></thead><tbody id="log"><tr><td colspan="5">No burns yet.</td></tr></tbody></table></div>
+    <p class="note">Burned some other way (straight from your wallet)? Paste the tx hash to log it: <input id="hashIn" placeholder="0x… tx hash" style="margin-top:8px"><button id="hashGo" class="sec" style="margin-top:8px">Log burn</button></p><p class="msg2" id="hashMsg"></p>
+  </div>
+
   <div class="bar"><span class="msg" id="msg">Loading…</span><button id="save">Save and publish</button></div>
 </div>
 <script>
@@ -72,8 +101,8 @@ function fill(j) {
   $("#preview").value = cfg.previewScans; $("#lx").value = cfg.links.x || ""; $("#ltg").value = cfg.links.telegram || ""; $("#lgh").value = cfg.links.github || ""; $("#ldocs").value = cfg.links.docs || "#/docs";
   $("#tiers").innerHTML = cfg.tiers.map((x, i) => `<div class="tier"><div class="row3"><div><b>${x.name}</b><small>${x.commands.join(" ")}</small></div><div><label for="h${i}">Hold at least</label><input id="h${i}" type="number" min="0" value="${x.hold}" placeholder="TBA"></div><div><label for="s${i}">Scans / day</label><input id="s${i}" type="number" min="0" value="${x.scans}" placeholder="TBA"></div></div></div>`).join("");
   if (j.scansToday != null) { $("#sScans").textContent = j.scansToday; $("#sUsers").textContent = j.users; }
-  $("#sAi").textContent = j.ai ? "ON" : "OFF"; $("#sAi").style.color = j.ai ? "var(--pos)" : "var(--warn)";
-  $("#aiNote").textContent = j.ai ? "Claude writes the thesis and agent notes; every number is still computed by the engine." : "Set ANTHROPIC_API_KEY on the server to turn on the Claude narrative. Scans work without it.";
+  $("#sAi").textContent = j.ai ? (j.aiPaused ? "PAUSED" : "ON") : "OFF"; $("#sAi").style.color = j.ai && !j.aiPaused ? "var(--pos)" : "var(--warn)";
+  $("#aiNote").textContent = j.ai && j.aiPaused ? "Claude refused the last request (often: no API credit). Scans use the rule-based brief and Claude is retried every 10 minutes. Add credit in the Claude Console." : j.ai ? "Claude writes the thesis and agent notes; every number is still computed by the engine." : "Set ANTHROPIC_API_KEY on the server to turn on the Claude narrative. Scans work without it.";
 }
 api("GET").then((j) => { fill(j); say("Loaded."); }).catch((e) => say(e.message, "err"));
 $("#save").onclick = async () => {
@@ -85,6 +114,55 @@ $("#save").onclick = async () => {
     fill(j); say("Saved. The site shows it now.", "ok");
   } catch (e) { say(e.message, "err"); } finally { b.disabled = false; }
 };
+</script>
+<script type="module">
+import { getWallet, pickAccount } from "/assets/wallet.js?v=1";
+const KEY = location.pathname.split("/owner-")[1] || "";
+const $ = (s) => document.querySelector(s);
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const n = (x, d = 0) => Number(x || 0).toLocaleString("en-US", { maximumFractionDigits: d });
+const api = async (path, body) => { const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", "x-panel-key": KEY }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Request failed"); return j; };
+const say = (id, t, c = "") => { const m = $(id); m.textContent = t; m.className = "msg2 " + c; };
+let T = null, Q = null, account = null, eth = null;
+
+async function connect(ask) { eth = (await getWallet({ force: ask, ask })).provider; account = ask ? await pickAccount(eth) : (await eth.request({ method: "eth_requestAccounts" }))[0]; account = String(account).toLowerCase(); $("#who").textContent = account.slice(0, 6) + "…" + account.slice(-4); $("#connect").textContent = "Switch wallet"; eth.on?.("accountsChanged", (a) => { account = String(a?.[0] || "").toLowerCase() || null; $("#who").textContent = account ? account.slice(0, 6) + "…" + account.slice(-4) : "Not connected"; devInfo(); }); await devInfo(); }
+async function onChain() { const want = T?.chainId || 4663, hex = "0x" + want.toString(16); if (parseInt(await eth.request({ method: "eth_chainId" }), 16) === want) return;
+  try { await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] }); } catch { await eth.request({ method: "wallet_addEthereumChain", params: [{ chainId: hex, chainName: "Robinhood Chain", rpcUrls: ["https://rpc.mainnet.chain.robinhood.com"], nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, blockExplorerUrls: ["https://robinhoodchain.blockscout.com"] }] }); } }
+async function sendTx(tx, msgId) {
+  if (!eth || !account) await connect(true); await onChain(); say(msgId, "Confirm in your wallet…");
+  const hash = await eth.request({ method: "eth_sendTransaction", params: [{ from: account, to: tx.to, value: tx.value, data: tx.data, ...(tx.gas ? { gas: tx.gas } : {}) }] });
+  say(msgId, "Sent. Waiting for the chain…");
+  for (let i = 0; i < 120; i++) { const r = await eth.request({ method: "eth_getTransactionReceipt", params: [hash] }).catch(() => null); if (r) { if (r.status !== "0x1") throw new Error("The transaction failed on chain."); return hash; } await new Promise((s) => setTimeout(s, 2000)); }
+  throw new Error("Still waiting for the chain. Check it in your wallet: " + hash);
+}
+async function refresh() {
+  T = await api("/api/panel/token").catch(() => T); if (!T) return;
+  $("#caNow").textContent = T.ca ? "Current CA: " + T.ca + " · $" + T.symbol : "No CA posted yet.";
+  const v = T.view || {}, t = v.totals || {}, s = $("#tStats").querySelectorAll("b");
+  s[0].textContent = v.live && v.burnedPct != null ? v.burnedPct.toFixed(2) + "%" : "—"; s[1].textContent = v.live ? "$" + n(t.buybackUsd, 2) + " (" + (t.buybacks || 0) + ")" : "—"; s[2].textContent = v.live ? n(t.devTokens) : "—";
+  $("#log").innerHTML = (v.burns || []).length ? v.burns.map((b) => `<tr><td>${esc(new Date(b.t).toLocaleString())}</td><td>${b.kind === "buyback" ? "Buy & burn" : b.kind === "dev" ? "Dev burn" : "Burn"}</td><td>${n(b.amount)}</td><td>${b.usd != null ? "$" + n(b.usd, 2) : b.eth ? n(b.eth, 5) + " ETH" : "—"}</td><td><a href="https://robinhoodchain.blockscout.com/tx/${esc(b.tx)}" target="_blank" rel="noopener">${esc(b.tx.slice(0, 10))}…</a></td></tr>`).join("") : `<tr><td colspan="5">No burns yet.</td></tr>`;
+  await devInfo();
+}
+async function devInfo() {
+  $("#devBurn").disabled = true;
+  if (!T?.ca) { $("#devBox").textContent = "Post the CA first."; return null; }
+  if (!account) { $("#devBox").textContent = "Connect the dev wallet to see its balance."; return null; }
+  try { const d = await api("/api/panel/token/devburn", { wallet: account }); $("#devBox").innerHTML = `This wallet holds <b>${n(d.amount)} $${esc(d.symbol)}</b>. All of it goes to 0x…dEaD.`; $("#devBurn").disabled = false; return d; }
+  catch (e) { $("#devBox").textContent = e.message; return null; }
+}
+$("#connect").onclick = async () => { try { await connect(true); } catch (e) { say("#devMsg", e.code === 4001 ? "Cancelled in the wallet." : e.message, "err"); } };
+$("#caSave").onclick = async () => { try { $("#caSave").disabled = true; say("#caMsg", "Checking the address on Robinhood Chain…"); const r = await api("/api/panel/token/ca", { ca: $("#caIn").value.trim() }); say("#caMsg", `Posted: $${r.symbol}. The site shows the CA, the buy link and the tiers now.`, "ok"); $("#caIn").value = ""; await refresh(); } catch (e) { say("#caMsg", e.message, "err"); } finally { $("#caSave").disabled = false; } };
+$("#usd").oninput = () => { Q = null; $("#buy").disabled = true; $("#qBox").hidden = true; };
+$("#quote").onclick = async () => { try { $("#quote").disabled = true; say("#buyMsg", "Simulating on the chain…"); Q = await api("/api/panel/token/quote", { usd: $("#usd").value, wallet: account || "" });
+  $("#qBox").hidden = false; $("#qBox").innerHTML = `$${n(Q.usd, 2)} = <b>${Q.eth.toFixed(6)} ETH</b> (ETH $${n(Q.ethUsd, 2)}) → about <b>${n(Q.tokens)} $${esc(Q.symbol)}</b> to 0x…dEaD<br><small>at least ${n(Q.minTokens)} or it reverts · via ${esc(Q.path)}</small>`; $("#buy").disabled = false; say("#buyMsg", "Quote ready. Press Buy & burn to sign it."); }
+  catch (e) { Q = null; $("#buy").disabled = true; say("#buyMsg", e.message, "err"); } finally { $("#quote").disabled = false; } };
+$("#buy").onclick = async () => { if (!Q) return; const q = Q; try { $("#buy").disabled = true; const hash = await sendTx(q.tx, "#buyMsg"); say("#buyMsg", "Confirmed. Logging the burn…"); const rec = await api("/api/panel/token/record", { hash }); say("#buyMsg", `Done: ${n(rec.amount)} $${esc(q.symbol)} burned. tx ${hash}`, "ok"); Q = null; $("#qBox").hidden = true; $("#usd").value = ""; await refresh(); } catch (e) { say("#buyMsg", e.code === 4001 ? "Cancelled in the wallet. Nothing was sent." : e.message, "err"); $("#buy").disabled = !Q; } };
+$("#devBurn").onclick = async () => { try { $("#devBurn").disabled = true; const d = await api("/api/panel/token/devburn", { wallet: account });
+  if (!confirm(`Burn all ${n(d.amount)} $${d.symbol} in ${account.slice(0, 6)}…${account.slice(-4)}? This cannot be undone.`)) { $("#devBurn").disabled = false; return; }
+  const hash = await sendTx(d.tx, "#devMsg"); say("#devMsg", "Confirmed. Logging the burn…"); const rec = await api("/api/panel/token/record", { hash }); say("#devMsg", `Done: ${n(rec.amount)} $${esc(d.symbol)} burned. tx ${hash}`, "ok"); await refresh(); }
+  catch (e) { say("#devMsg", e.code === 4001 ? "Cancelled in the wallet. Nothing was sent." : e.message, "err"); await devInfo(); } };
+$("#hashGo").onclick = async () => { try { $("#hashGo").disabled = true; say("#hashMsg", "Checking the transaction on chain…"); const rec = await api("/api/panel/token/record", { hash: $("#hashIn").value.trim() }); say("#hashMsg", `Logged: ${n(rec.amount)} burned (${rec.kind}).`, "ok"); $("#hashIn").value = ""; await refresh(); } catch (e) { say("#hashMsg", e.message, "err"); } finally { $("#hashGo").disabled = false; } };
+refresh().catch((e) => say("#caMsg", e.message, "err"));
 </script>
 </body>
 </html>

@@ -7,7 +7,7 @@ import { usd, pct } from "./analyze.mjs";
 
 const MODEL = process.env.AETHER_MODEL || "claude-opus-5-5";
 const KEY = process.env.ANTHROPIC_API_KEY || "";
-const client = KEY ? new Anthropic({ apiKey: KEY, timeout: 25000, maxRetries: 1 }) : null;
+const client = KEY ? new Anthropic({ apiKey: KEY, timeout: 12000, maxRetries: 1 }) : null;
 export const aiEnabled = () => !!client;
 
 const SYSTEM = `You are AETHER-CORE, an autonomous, institutional-grade quantitative intelligence engine operating inside a financial terminal.
@@ -37,8 +37,12 @@ export function guard(text, r) {
 }
 
 const memo = new Map();
+// When the API refuses (no credit, bad key, rate limit, outage) the scan should not wait on it again for every visitor:
+// skip Claude for 10 minutes and let the terminal show the rule-based brief, which is always computed.
+let pauseUntil = 0;
+export const aiPaused = () => Date.now() < pauseUntil;
 export async function narrate(r) {
-  if (!client) return null;
+  if (!client || Date.now() < pauseUntil) return null;
   const k = r.chain + ":" + r.addr.toLowerCase() + ":" + r.score + ":" + r.flags.length;
   const hit = memo.get(k); if (hit && Date.now() - hit.at < 600e3) return hit.v;
   const payload = { target: r.q.symbol || r.addr, network: r.chainLabel, data_status: r.status, conviction: r.score, risk_tier: r.tier, regime: r.regime,
@@ -54,5 +58,9 @@ export async function narrate(r) {
     const v = { model: MODEL };
     for (const f of fields) { const bad = guard(j[f], payload); if (!bad.length) v[f] = j[f].slice(0, 600); else v.rejected = (v.rejected || 0) + 1; }
     memo.set(k, { at: Date.now(), v }); return v;
-  } catch (e) { return { error: e.status ? "Claude API " + e.status : "Claude API unreachable" }; }
+  } catch (e) {
+    pauseUntil = Date.now() + 10 * 60e3;
+    console.error("narrate: Claude unavailable (" + (e.status || "network") + "), rule-based briefs for 10 min");
+    return null;
+  }
 }

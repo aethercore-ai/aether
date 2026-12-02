@@ -8,12 +8,14 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { ethers } from "ethers";
 import * as core from "./engine/index.mjs";
-import { narrate, aiEnabled } from "./engine/narrate.mjs";
+import { narrate, aiEnabled, aiPaused } from "./engine/narrate.mjs";
+import { createToken } from "./engine/token.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5480), HOST = process.env.HOST || "127.0.0.1";
 const DATA = process.env.AETHER_DATA || path.join(ROOT, "data");
 fs.mkdirSync(DATA, { recursive: true });
+const token = createToken({ dataDir: DATA });
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), "utf8")); } catch { return d; } };
 const wr = (f, v) => { const p = path.join(DATA, f); fs.writeFileSync(p + ".tmp", JSON.stringify(v, null, 1)); fs.renameSync(p + ".tmp", p); };
 
@@ -130,11 +132,12 @@ const server = http.createServer(async (req, res) => {
   try {
     if (p.startsWith("/api/")) {
       // heavy calls (fresh scans, alerts, sectors, sign-in) get 30 a minute; cheap cached reads get a looser cap
-      const light = ["/api/config", "/api/me", "/api/sample", "/api/macro", "/api/stats"].includes(p);
+      const light = ["/api/config", "/api/me", "/api/sample", "/api/macro", "/api/stats", "/api/token"].includes(p);
       if (!burst((light ? "l:" : "h:") + ipOf(req), light ? 120 : 30)) return send(res, 429, { error: "Too many requests. Slow down a little." });
       const u = who(req);
       if (p === "/api/config") return send(res, 200, publicCfg());
       if (p === "/api/stats") return send(res, 200, statsView(), { "cache-control": "public, max-age=15" });
+      if (p === "/api/token") return send(res, 200, await token.publicView().catch(() => ({ live: false })), { "cache-control": "public, max-age=20" });
       if (p === "/api/me") return send(res, 200, meOf(u));
       if (p === "/api/scan") {
         const mode = ["scan", "forensics", "flow"].includes(url.searchParams.get("mode")) ? url.searchParams.get("mode") : "scan";
@@ -186,7 +189,7 @@ const server = http.createServer(async (req, res) => {
       if (p.startsWith("/api/panel/")) {
         const k = String(req.headers["x-panel-key"] || "");
         if (!k || k.length !== panel.key.length || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(panel.key))) return send(res, 401, { error: "Wrong panel key." });
-        if (p === "/api/panel/config" && req.method === "GET") return send(res, 200, { cfg: CFG, ai: aiEnabled(), scansToday: Object.values(quota.n).reduce((a, b) => a + b, 0), users: Object.keys(quota.n).length });
+        if (p === "/api/panel/config" && req.method === "GET") return send(res, 200, { cfg: CFG, ai: aiEnabled(), aiPaused: aiPaused(), scansToday: Object.values(quota.n).reduce((a, b) => a + b, 0), users: Object.keys(quota.n).length });
         if (p === "/api/panel/config" && req.method === "POST") {
           const b = await readBody(req), t = b.token || {};
           const chain = ["solana", "base", "ethereum", "robinhood"].includes(t.chain) ? t.chain : CFG.token.chain;
@@ -201,6 +204,23 @@ const server = http.createServer(async (req, res) => {
           wr("config.json", CFG);
           return send(res, 200, { ok: true, cfg: CFG });
         }
+        // token operations: post the CA, buy & burn for a dollar amount, dev burn, burn log. The server only prepares and
+        // checks transactions; the owner's wallet signs and sends them from the panel page.
+        try {
+          if (p === "/api/panel/token" && req.method === "GET") return send(res, 200, { ca: token.config().ca || null, symbol: token.config().symbol, chainId: token.chainId, view: await token.publicView().catch(() => ({ live: false })) });
+          if (req.method === "POST" && p.startsWith("/api/panel/token/")) {
+            const b = await readBody(req), w = String(b.wallet || "");
+            if (p === "/api/panel/token/ca") {
+              const r = await token.setCa(b.ca, "panel");
+              CFG = { ...CFG, token: { ...CFG.token, chain: "robinhood", address: r.ca, symbol: "$" + r.symbol, buyUrl: CFG.token.buyUrl || `https://ponsfamily.com/launchpad/${r.ca}` } };
+              wr("config.json", CFG);
+              return send(res, 200, { ...r, cfg: CFG });
+            }
+            if (p === "/api/panel/token/quote") return send(res, 200, await token.quote(b.usd, w));
+            if (p === "/api/panel/token/devburn") return send(res, 200, await token.devBurnTx(w));
+            if (p === "/api/panel/token/record") return send(res, 200, await token.recordBurn(b.hash));
+          }
+        } catch (e) { return send(res, e.status || 500, { error: e.status ? e.message : "The chain did not answer. Try again in a moment." }); }
         return send(res, 404, { error: "Unknown panel endpoint." });
       }
       return send(res, 404, { error: "Unknown endpoint." });

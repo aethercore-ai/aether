@@ -389,9 +389,54 @@ async function liveScan(addr, mode, hint) {
   html += `<div class="sec"><h5>2 · MULTI-AGENT DIAGNOSTIC MATRIX</h5><div class="scroll"><table><thead><tr><th>AGENT</th><th>PRIMARY TELEMETRY & FINDINGS</th><th>SIGNAL</th></tr></thead><tbody>${rows.map(([a, fd, sg, note]) => `<tr><td>${a}</td><td>${esc(fd)}${note ? `<span style="display:block;margin-top:6px;color:var(--text)">${esc(note)}</span>` : ''}</td><td style="color:${sigColor(sg)}">${sg}</td></tr>`).join('')}</tbody></table></div><p class="note" style="margin:10px 0 0">Sources: ${esc(r.sources.join(', ') || NA)}. Verified facts: contract, holders, pools, liquidity, volume, trades. Marked "(inference)": readings drawn from order flow.</p></div>`;
   html += `<div class="sec"><h5>3 · ANOMALY & RISK DETECTION</h5><ul class="flags"><li><b>Critical red flags:</b> ${r.flags.length ? r.flags.map(esc).join('; ') : 'None detected.'}</li><li><b>Asymmetric catalysts:</b> ${r.cats.length ? r.cats.map(esc).join('; ') : 'None detected in public data.'}</li></ul></div>`;
   const wq = q.liqUsd ? `/watch ${addr} liq<${Math.round(q.liqUsd * .75)}` : `/watch ${addr} score<${Math.max(5, r.score - 15)}`;
-  html += `<div class="sec"><h5>4 · EXECUTION PARAMETERS & NEXT STEPS</h5><div class="exec"><div><small>OBSERVATION</small><span>${esc(r.observation)}</span></div><div><small>HARD INVALIDATION</small><span style="color:var(--warn)">${esc(r.invalidation)}</span></div></div>${ai.next ? `<p class="brief" style="margin:12px 0 0">${esc(ai.next)}</p>` : ''}<div class="next"><button data-run="/forensics ${esc(addr)}">/forensics ${esc(short(addr))}</button><button data-run="/flow ${esc(addr)}">/flow ${esc(short(addr))}</button><button data-run="${esc(wq)}">/watch ${q.liqUsd ? 'liquidity' : 'score'}</button>${q.url ? `<a class="btn" href="${esc(q.url)}" target="_blank" rel="noopener" style="min-height:0;padding:7px 12px;font-size:12px;color:var(--text);text-decoration:none">chart ↗</a>` : ''}</div></div>`;
+  html += `<div class="sec"><h5>4 · EXECUTION PARAMETERS & NEXT STEPS</h5><div class="exec"><div><small>OBSERVATION</small><span>${esc(r.observation)}</span></div><div><small>HARD INVALIDATION</small><span style="color:var(--warn)">${esc(r.invalidation)}</span></div></div>${ai.next ? `<p class="brief" style="margin:12px 0 0">${esc(ai.next)}</p>` : ''}<div class="next"><button data-run="/forensics ${esc(addr)}">/forensics ${esc(short(addr))}</button><button data-run="/flow ${esc(addr)}">/flow ${esc(short(addr))}</button><button data-run="${esc(wq)}">/watch ${q.liqUsd ? 'liquidity' : 'score'}</button>${q.url ? `<a class="btn" href="${esc(q.url)}" target="_blank" rel="noopener" style="min-height:0;padding:7px 12px;font-size:12px;color:var(--text);text-decoration:none">chart ↗</a>` : ''}${mode === 'scan' ? `<button data-card="${SCANS.push({ r, addr, at: Date.now() }) - 1}">share card ↓</button><button data-cardx="${SCANS.length - 1}">post on X ↗</button>` : ''}</div></div>`;
   const body = document.createElement('div'); body.innerHTML = html; body.style.animation = 'rise .5s var(--ease)'; c.appendChild(body);
   panelLive(r); addWatch(q.symbol || short(addr), r.tier, addr); feed.scrollTop = feed.scrollHeight;
+}
+/* share card: a 1200×675 PNG of one scan, drawn in the browser from the same numbers the log prints */
+const SCANS = [];
+let logoImg = null;
+const loadLogo = () => logoImg ? Promise.resolve(logoImg) : new Promise(res => { const i = new Image(); i.onload = () => res(logoImg = i); i.onerror = () => res(null); i.src = '/assets/logo-a-160.png'; });
+const TIER_HEX = { LOW: '#6FCF97', MODERATE: '#ECECEE', HIGH: '#E3A84A', CRITICAL: '#E07068' };
+async function drawCard({ r, addr, at }) {
+  try { await document.fonts.load('600 40px "Inter Tight"'); await document.fonts.load('400 20px Inter'); } catch (e) {}
+  const W = 1200, H = 675, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); const q = r.q || {};
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#07080b'); bg.addColorStop(1, '#030304'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const glow = g.createRadialGradient(W * .82, H * .1, 10, W * .82, H * .1, 520); glow.addColorStop(0, 'rgba(201,214,255,.13)'); glow.addColorStop(1, 'rgba(201,214,255,0)'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#1b1e27'; g.lineWidth = 2; g.strokeRect(24, 24, W - 48, H - 48);
+  const logo = await loadLogo(); if (logo) g.drawImage(logo, 60, 56, 44, 44);
+  g.fillStyle = '#ECECEE'; g.font = '500 20px Inter'; g.fillText('A E T H E R', 118, 86);
+  g.fillStyle = '#8D9097'; g.font = '400 16px Inter'; g.textAlign = 'right'; g.fillText('FOUR AGENTS · ONE VERDICT', W - 60, 86); g.textAlign = 'left';
+  // token
+  g.fillStyle = '#ECECEE'; g.font = '600 64px "Inter Tight", Inter'; g.fillText(String(q.symbol || short(addr)).slice(0, 14), 60, 196);
+  g.fillStyle = '#8D9097'; g.font = '400 20px Inter'; g.fillText(`${r.chainLabel} · ${short(addr)}`, 60, 232);
+  // missing data stays marked on the card too, just shorter so it fits the column
+  const stat = (x, y, k, v, c) => { const na = v == null || v === NA || /DATA_UNAVAILABLE/.test(String(v)); g.fillStyle = '#7C8089'; g.font = '400 15px Inter'; g.fillText(k, x, y); g.fillStyle = na ? '#7C8089' : (c || '#ECECEE'); g.font = '600 30px "Inter Tight", Inter'; let s = na ? 'N/A' : String(v); while (g.measureText(s).width > 220 && s.length > 4) s = s.slice(0, -2) + '…'; g.fillText(s, x, y + 38); };
+  stat(60, 300, 'PRICE', U(q.price)); stat(300, 300, 'MARKET CAP', U(q.mcap)); stat(540, 300, 'LIQUIDITY', U(q.liqUsd));
+  stat(60, 390, 'RISK TIER', r.tier, TIER_HEX[r.tier]); stat(300, 390, 'REGIME', String(r.regime || '').slice(0, 16)); stat(540, 390, 'TOP-10 NON-LP', P(r.f && r.f.top10));
+  // agents
+  const rows = [['QUANT-01', r.quantSig], ['FORENSICS-02', r.foreSig], ['SENTINEL-03', r.sentinel && r.sentinel.flow]];
+  rows.forEach(([a, s], i) => { const y = 488 + i * 34; g.fillStyle = '#8D9097'; g.font = '400 17px Inter'; g.fillText(a, 60, y); g.fillStyle = '#ECECEE'; g.font = '500 17px Inter'; g.fillText(String(s || '—'), 230, y); });
+  const flag = (r.flags || [])[0]; if (flag) { g.fillStyle = '#E3A84A'; g.font = '400 16px Inter'; g.fillText(('⚑ ' + flag).slice(0, 70), 60, 600); }
+  // score ring
+  const cx = 960, cy = 330, R = 150, pct = Math.max(0, Math.min(99, +r.score || 0)) / 99, col = TIER_HEX[r.tier] || '#ECECEE';
+  g.lineWidth = 16; g.strokeStyle = '#171A22'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = col; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); g.stroke(); g.lineCap = 'butt';
+  g.textAlign = 'center'; g.fillStyle = '#ECECEE'; g.font = '600 96px "Inter Tight", Inter'; g.fillText(String(r.score), cx, cy + 30);
+  g.fillStyle = '#8D9097'; g.font = '400 16px Inter'; g.fillText('CONVICTION / 99', cx, cy + 66); g.textAlign = 'left';
+  // footer
+  g.fillStyle = '#7C8089'; g.font = '400 15px Inter'; g.fillText(`Scanned ${new Date(at).toUTCString().slice(5, 22)} UTC · research, not financial advice`, 60, 640);
+  g.textAlign = 'right'; g.fillStyle = '#C9D2E3'; g.font = '500 17px Inter'; g.fillText('aethercoreai.xyz', W - 60, 640); g.textAlign = 'left';
+  return cv;
+}
+async function shareCard(i) {
+  const s = SCANS[i]; if (!s) return; const cv = await drawCard(s);
+  const a = document.createElement('a'); a.download = `aether-${String(s.r.q && s.r.q.symbol || 'scan').replace(/[^\w$-]/g, '')}-${s.r.score}.png`; a.href = cv.toDataURL('image/png'); a.click();
+}
+function shareX(i) {
+  const s = SCANS[i]; if (!s) return; const q = s.r.q || {};
+  const text = `ran ${q.symbol ? '$' + String(q.symbol).replace(/^\$/, '') : short(s.addr)} through AETHER: conviction ${s.r.score}/99, ${String(s.r.tier).toLowerCase()} risk, ${String(s.r.regime || '').toLowerCase()}.\n\nfour agents, every number from the chain.`;
+  window.open('https://x.com/intent/post?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent('https://aethercoreai.xyz'), '_blank', 'noopener');
 }
 async function smartScan(addr, mode) {
   const hint = E.detectChain(addr, chainKey());
@@ -516,6 +561,8 @@ cmd.addEventListener('keydown', e => {
 $('#run').addEventListener('click', () => exec(cmd.value));
 document.addEventListener('click', e => {
   const r = e.target.closest('[data-run]'); if (r) { exec(r.dataset.run); return; }
+  const sc = e.target.closest('[data-card]'); if (sc) { shareCard(+sc.dataset.card); return; }
+  const sx = e.target.closest('[data-cardx]'); if (sx) { shareX(+sx.dataset.cardx); return; }
   const f = e.target.closest('[data-fill]'); if (f) { cmd.value = f.dataset.fill; cmd.focus(); hideSug(); if (innerWidth <= 760) setTab('center'); return; }
   const d = e.target.closest('[data-del]'); if (d) { alerts.splice(+d.dataset.del, 1); store.set('alerts', alerts); renderAlerts(); }
   if (!e.target.closest('.cmdbar')) hideSug();
